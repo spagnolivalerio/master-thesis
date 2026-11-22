@@ -23,7 +23,7 @@ COLORS = {
     "DDPM": "#2CA02C",
     "SD1.5": "#FF7F0E",
 }
-OUTPUT_DIRECTORY = PROJECT_ROOT / "outputs/results/global_eval"
+OUTPUT_DIRECTORY = PROJECT_ROOT / "outputs/results/global_river_eval"
 
 
 def load_config(path):
