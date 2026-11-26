@@ -1,5 +1,3 @@
-"""Orchestratore dei due stadi per la variante class-specific."""
-
 import argparse
 import sys
 from pathlib import Path

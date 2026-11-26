@@ -1,5 +1,3 @@
-"""Evaluate class-conditioned generation with bases from other classes."""
-
 import argparse
 import json
 import sys

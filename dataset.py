@@ -25,7 +25,7 @@ class EuroSATMSDataset(Dataset):
 
         samples = []
         for dir in class_dirs:
-            # we sort for determinism
+            # Sort paths for deterministic ordering.
             for hsi in sorted(dir.iterdir()): 
                 if hsi.suffix.lower() in {".tif", ".tiff"}:
                     samples.append((hsi, cls_to_idx[dir.name]))

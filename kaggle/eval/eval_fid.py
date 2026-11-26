@@ -1,10 +1,3 @@
-"""FID RGB River: generate–reali e controllo reali–reali sullo stesso set.
-
-Esecuzione dalla root del progetto: python kaggle/eval/eval_fid.py
-Dipendenze: pip install "scipy<1.18" pytorch-fid==0.3.0
-Percorsi e batch size sono definiti in kaggle/config.json.
-"""
-
 import csv
 import json
 from pathlib import Path
@@ -67,16 +60,16 @@ def evaluate_class(real_directory, fake_directory, device, settings):
 
 def format_table(rows):
     """Format aligned result columns for plain-text output."""
-    width = max(len("Classe"), *(len(row["class"]) for row in rows))
+    width = max(len("Class"), *(len(row["class"]) for row in rows))
     header = (
-        f"{'Classe':<{width}} | {'Reali':>7} | {'Generate':>8} | "
-        f"{'FID gen-real':>14} | {'FID real-real':>14}"
+        f"{'Class':<{width}} | {'Real':>7} | {'Generated':>10} | "
+        f"{'FID generated-real':>16} | {'FID real-real':>14}"
     )
     lines = [header, "-" * len(header)]
     for row in rows:
         lines.append(
             f"{row['class']:<{width}} | {row['real_images']:>7} | "
-            f"{row['fake_images']:>8} | {row['fid']:>14.6f} | {row['fid_real_real']:>14.6f}"
+            f"{row['fake_images']:>10} | {row['fid']:>14.6f} | {row['fid_real_real']:>14.6f}"
         )
     return "\n".join(lines)
 
@@ -87,13 +80,13 @@ def save_results(rows, config):
     directory = paths["fid_results"]
     directory.mkdir(parents=True, exist_ok=True)
     report = "\n".join([
-        "FID RGB per classe — feature pytorch-fid 0.3.0, Inception-v3 pool3 (2048)",
-        "Calcolo end-to-end con calculate_fid_given_paths di pytorch-fid.",
-        f"Reali: {paths['fid_real_images']} (dataset completo per classe)",
-        f"Generate: {paths['fid_fake_images']}",
-        "Tutte le immagini disponibili; nessun sottocampionamento.",
-        "FID real-real: stesso identico set e stesse statistiche; controllo numerico atteso vicino a zero.",
-        "FID inferiore indica distribuzioni RGB più simili; non misura la coerenza multispettrale.",
+        "Per-class RGB FID — pytorch-fid 0.3.0, Inception-v3 pool3 (2048)",
+        "End-to-end calculation with pytorch-fid calculate_fid_given_paths.",
+        f"Real: {paths['fid_real_images']} (full dataset per class)",
+        f"Generated: {paths['fid_fake_images']}",
+        "All available images; no subsampling.",
+        "FID real-real: same set and statistics; the expected numerical check is near zero.",
+        "A lower FID indicates more similar RGB distributions; it does not measure multispectral consistency.",
         "",
         format_table(rows),
         "",
@@ -106,7 +99,7 @@ def save_results(rows, config):
         writer.writeheader()
         writer.writerows(rows)
     print(report)
-    print(f"Tabelle salvate in {directory}")
+    print(f"Tables saved to {directory}")
 
 
 def main():
@@ -114,14 +107,14 @@ def main():
     config = load_config()
     paths = config["paths"]
     device = "cuda" if torch.cuda.is_available() else "cpu"
-    print(f"FID end-to-end con pytorch-fid su {device} — {paths['fid_real_images'].name}", flush=True)
+    print(f"End-to-end FID with pytorch-fid on {device} — {paths['fid_real_images'].name}", flush=True)
 
     row = evaluate_class(
         paths["fid_real_images"], paths["fid_fake_images"],
         device, config["fid_evaluation"],
     )
     print(
-        f"{row['class']} — FID gen-real: {row['fid']:.6f}; "
+        f"{row['class']} — FID generated-real: {row['fid']:.6f}; "
         f"FID real-real: {row['fid_real_real']:.6f}", flush=True,
     )
     save_results([row], config)

@@ -1,9 +1,3 @@
-"""Generate RGB samples from DDPM and LLUM and compare them with EuroSAT RGB.
-
-Run from any directory with: python fid_rgb_comparison.py
-Requires clean-fid (pip install clean-fid).
-"""
-
 import csv
 import argparse
 import json
@@ -234,7 +228,7 @@ def calculate_overall_fid(run_directory):
                 device=device,
             )
             rows.append({"model": model_name, "fid": float(score), "images": real_count})
-            print(f"FID complessiva {model_name} vs REAL: {score:.6f}", flush=True)
+            print(f"Overall FID {model_name} vs REAL: {score:.6f}", flush=True)
 
     with (run_directory / "fid_overall.csv").open(
         "w", encoding="utf-8", newline=""
@@ -289,7 +283,7 @@ def main():
         json.dumps(counts, indent=2), encoding="utf-8"
     )
 
-    print(f"Generazione su {device}; conteggi per classe: {counts}", flush=True)
+    print(f"Generating on {device}; counts per class: {counts}", flush=True)
     ddpm_generated = output / "samples/DDPM"
     llum_generated = output / "samples/LLUM"
     ddpm_generated.mkdir(parents=True)
@@ -303,7 +297,7 @@ def main():
         raise FileNotFoundError(f"Dataset RGB non trovato: {real_root}")
     results = {}
     for name, generated in (("DDPM", ddpm_generated), ("LLUM", llum_generated)):
-        print(f"Calcolo FID clean per {name}", flush=True)
+        print(f"Calculating clean FID for {name}", flush=True)
         results[name] = calculate_fid(
             real_root,
             generated,
@@ -314,7 +308,7 @@ def main():
     (output / "results.json").write_text(
         json.dumps(results, indent=2), encoding="utf-8"
     )
-    print(f"Risultati e immagini salvati in {output}", flush=True)
+    print(f"Results and images saved to {output}", flush=True)
 
 
 if __name__ == "__main__":

@@ -168,13 +168,13 @@ def main():
         run_name = checkpoint["run_name"]
         preview_directory = preview_root / run_name
         preview_directory.mkdir(parents=True, exist_ok=True)
-        print(f"Ripresa di {run_name} dall'epoca {start_epoch}")
+        print(f"Resuming {run_name} from epoch {start_epoch}")
     else:
         preview_directory = next_run_directory(
             preview_root, config["experiment"]["name"]
         )
         run_name = preview_directory.name
-        print(f"Nuova run: {run_name}")
+        print(f"New run: {run_name}")
 
     latest_path = checkpoint_directory / f"{run_name}-latest.pt"
     best_path = checkpoint_directory / f"{run_name}-best.pt"
@@ -217,15 +217,15 @@ def main():
             noisy = training_scheduler.add_noise(images, noise, timesteps)
             model_labels = labels.clone()
 
-            # cfg condition
+            # Apply classifier-free guidance conditioning.
             if config["cfg"].get("enabled", True):
 
-                # Boolean mask 
+                # Create a boolean mask.
                 dropped = torch.rand(len(labels), device=device) < config["cfg"]["condition_dropout"]
-                # Applying the boolean mask on the batch labels
+                # Apply the boolean mask to the batch labels.
                 model_labels[dropped] = config["data"]["num_classes"]
 
-            # Training step
+            # Run the training step.
             with torch.autocast(device.type, dtype=torch.float16, enabled=use_fp16):
                 prediction = model(
                     noisy,
@@ -237,7 +237,7 @@ def main():
             scaler.scale(loss).backward()
             # --------- END TRAINING PHASE ---------#
 
-            # Audite phase
+            # Run the validation phase.
             update = step % accumulation == 0 or step == len(train_loader)
             if update:
                 scaler.unscale_(optimizer)

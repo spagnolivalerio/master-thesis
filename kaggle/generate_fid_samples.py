@@ -1,5 +1,3 @@
-"""Genera un PNG RGB per ogni immagine di EuroSAT-MS usando i best EMA SD1.5."""
-
 import hashlib
 from pathlib import Path
 
@@ -13,9 +11,9 @@ from transformers import CLIPTextModel, CLIPTokenizer
 from tqdm.auto import tqdm
 
 
-# Collega a Kaggle gli output del notebook finetunato con i checkpoint SD e VAE.
+# Point to the fine-tuned notebook outputs containing the SD and VAE checkpoints.
 INPUT_ROOT = Path("/kaggle/input")
-CLASS_TO_GENERATE = "River"  # Cambia questa riga per scegliere la classe.
+CLASS_TO_GENERATE = "River"  # Change this line to select a class.
 OUTPUT_DIR = Path(f"/kaggle/working/fid_samples_{CLASS_TO_GENERATE}")
 BATCH_SIZE = 8
 INFERENCE_STEPS = 50
@@ -132,9 +130,9 @@ def main():
     rgb_indices = [band_names.index(name) for name in ("B4", "B3", "B2")]
     display_max = config["data"]["rgb_display_max"]
 
-    print(f"SD best: {sd_path} (epoca {sd['epoch']}, EMA)")
-    print(f"VAE best: {vae_path} (epoca {vae_checkpoint['epoch']})")
-    print(f"Classe {CLASS_TO_GENERATE}: {total} immagini; output: {OUTPUT_DIR}")
+    print(f"Best SD checkpoint: {sd_path} (epoch {sd['epoch']}, EMA)")
+    print(f"Best VAE checkpoint: {vae_path} (epoch {vae_checkpoint['epoch']})")
+    print(f"Class {CLASS_TO_GENERATE}: {total} images; output: {OUTPUT_DIR}")
 
     for label, name in enumerate(classes):
         if name != CLASS_TO_GENERATE:
@@ -191,7 +189,7 @@ def main():
         raise RuntimeError(
             f"Conteggi errati: attesi {total}, salvati {saved} PNG e {saved_ms} TIFF."
         )
-    print(f"Completato: {saved} PNG in {rgb_dir} e {saved_ms} TIFF in {ms_dir}")
+    print(f"Completed: {saved} PNGs in {rgb_dir} and {saved_ms} TIFFs in {ms_dir}")
 
 
 if __name__ == "__main__":

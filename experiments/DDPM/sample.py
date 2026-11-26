@@ -133,7 +133,7 @@ def main(args=None, result_directory=None, suffix=""):
             progress.update(batch_size)
         progress.close()
 
-    print(f"Risultati salvati in {result_directory}")
+    print(f"Results saved to {result_directory}")
     return result_directory
 
 

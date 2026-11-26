@@ -1,5 +1,3 @@
-"""Utility locali della DDPM; il modulo non dipende da ``common``."""
-
 import json
 import math
 import random
@@ -18,7 +16,7 @@ CONFIG_PATH = Path(__file__).with_name("config.json")
 
 
 class BalancedBatchSampler(Sampler):
-    """Produce batch con lo stesso numero di esempi per ogni classe."""
+    """Yield batches with the same number of samples from each class."""
 
     def __init__(self, indices, targets, batch_size, num_classes, seed):
         """Initialize a sampler that balances classes within each batch."""

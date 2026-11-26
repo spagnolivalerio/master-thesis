@@ -1,5 +1,3 @@
-"""Joint MDS visualization of spectral bases and their class centroids."""
-
 import csv
 import json
 import sys

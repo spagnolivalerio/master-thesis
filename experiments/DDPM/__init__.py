@@ -1,2 +1,0 @@
-"""DDPM multispettrale condizionale autosufficiente."""
-

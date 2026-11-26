@@ -1,21 +1,10 @@
-"""Unmixing per classe e diffusione sulle coordinate latenti delle abundance.
-
-Il modello di unmixing ricostruisce le immagini come miscele di basi spettrali.
-Ogni classe ha un encoder e un banco di basi indipendenti. Una sola U-Net
-condizionale impara invece a generare le coordinate ILR standardizzate delle
-abundance; le trasformazioni da e verso ILR sono definite in utils.py.
-
-Forme dei tensori: B = batch, C = bande, K = basi per classe, H/W = dimensioni
-spaziali. Immagini e basi sono nello spazio delle bande standardizzate.
-"""
-
 import torch
 from diffusers import DDIMScheduler, DDPMScheduler, UNet2DModel
 from torch import nn
 
 
 class ResidualBlock(nn.Module):
-    """Due convoluzioni con connessione residua, senza cambiare la forma."""
+    """Apply two convolutions with a residual connection while preserving the input shape."""
 
     def __init__(self, channels, groups):
         """Initialize the residual convolutions, normalization layers, and time projection."""
@@ -42,10 +31,10 @@ class ResidualBlock(nn.Module):
 
 
 class AbundanceEncoder(nn.Module):
-    """Da immagini [B,C,H,W] a K pesi di miscela per ciascun pixel.
+    """Map images [B,C,H,W] to K mixture weights for each pixel.
 
-    La risoluzione spaziale resta invariata. La softmax lungo le K basi
-    produce abundance positive con somma unitaria per ciascun pixel.
+    Preserve the spatial resolution. Softmax over the K bases produces
+    positive abundances that sum to one for each pixel.
     """
 
     def __init__(self, config):
@@ -80,19 +69,14 @@ class AbundanceEncoder(nn.Module):
         hidden = self.activation(hidden)
         logits = self.output(hidden)
 
-        # La softmax usa float32 anche durante il training in mixed precision.
-        # Una temperatura più bassa concentra i pesi sulle basi dominanti.
+        # Softmax uses float32 even during mixed-precision training.
+        # A lower temperature concentrates weights on the dominant bases.
         abundances = torch.softmax(logits.float() / self.temperature, dim=1)
         return logits, abundances
 
 
 class ClassSpecificLatentUnmixingModel(nn.Module):
-    """Seleziona encoder e basi con la classe reale di ogni immagine.
-
-    Il decoder è una miscela lineare: non contiene una rete aggiuntiva.
-    Le basi sono parametri liberi [num_classes,K,C]; non hanno un vincolo
-    di positività e non sono necessariamente spettri di materiali reali.
-    """
+    """Select the encoder and basis bank using each image’s true class."""
 
     def __init__(self, config, initial_bases):
         """Initialize the class-specific encoders and spectral basis banks."""
@@ -108,7 +92,7 @@ class ClassSpecificLatentUnmixingModel(nn.Module):
         self.encoders = nn.ModuleList(
             [AbundanceEncoder(config) for _ in range(self.num_classes)]
         )
-        # Ogni riga del banco di una classe è uno spettro di C bande.
+        # Each row in a class basis bank is a spectrum with C bands.
         self.latent_bases = nn.Parameter(initial_bases.detach().clone().float())
 
     def _validate_labels(self, images, labels):
@@ -134,8 +118,8 @@ class ClassSpecificLatentUnmixingModel(nn.Module):
 
             class_images = images.index_select(0, indices)
             class_logits, class_abundances = encoder(class_images)
-            # Ricompone il batch nelle posizioni originali, mantenendo il grafo
-            # per il backward verso gli encoder delle classi presenti.
+            # Restore the batch to its original positions while preserving the graph
+            # for backpropagation to the encoders of the classes present in the batch.
             logits = logits.index_copy(0, indices, class_logits.to(logits.dtype))
             abundances = abundances.index_copy(0, indices, class_abundances)
         return logits, abundances
@@ -168,12 +152,12 @@ def create_ddpm_model(config):
         for multiplier in settings["channel_multipliers"]
     )
     num_levels = len(block_channels)
-    # K abundance con somma 1 hanno K-1 coordinate ILR indipendenti.
+    # K abundances that sum to 1 have K-1 independent ILR coordinates.
     latent_channels = config["model"]["num_bases"] - 1
-    # Attention al livello di risoluzione più basso della U-Net.
+    # Add attention at the U-Net’s lowest resolution.
     down_blocks = ("DownBlock2D",) * (num_levels - 1) + ("AttnDownBlock2D",)
     up_blocks = ("AttnUpBlock2D",) + ("UpBlock2D",) * (num_levels - 1)
-    # La classe aggiuntiva rappresenta il caso senza condizionamento per CFG.
+    # The extra class represents the unconditioned case for CFG.
     num_class_embeddings = config["data"]["num_classes"] + 1
 
     return UNet2DModel(
@@ -224,8 +208,8 @@ def generate_ILR(model, scheduler, labels, config, inference_steps, generator=No
     model_labels = torch.cat((null_labels, labels))
     scheduler.set_timesteps(inference_steps, device=labels.device)
     for timestep in scheduler.timesteps:
-        # Un solo forward calcola entrambe le predizioni sullo stesso latente:
-        # la prima metà senza classe, la seconda con la classe richiesta.
+        # One forward pass computes both predictions from the same latent:
+        # the first half without a class and the second half with the requested class.
         model_input = torch.cat((latents, latents))
         prediction = model(model_input, timestep, class_labels=model_labels).sample
         unconditional_prediction, conditional_prediction = prediction.chunk(2)

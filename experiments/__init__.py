@@ -1,2 +1,0 @@
-"""Esperimenti del progetto."""
-

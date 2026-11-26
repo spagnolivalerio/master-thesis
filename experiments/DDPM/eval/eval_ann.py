@@ -1,5 +1,3 @@
-"""Confronta RMC reali e sintetiche su pixel annotati e non, con media ±1 SD."""
-
 import json
 import sys
 from pathlib import Path
@@ -75,7 +73,7 @@ def plot_rmc(real, fake, config, directory, unannotated=False):
     figure, axis = plt.subplots(figsize=(12, 7))
     for label, spectra, color in (("Real", real, "black"), ("Generated", fake, "#E15759")):
         mean = spectra.mean(axis=0)[order]
-        # La SD è la radice della varianza campionaria; ha le unità della riflettanza.
+        # SD is the square root of the sample variance and has the same units as reflectance.
         std = spectra.std(axis=0, ddof=1)[order]
         axis.plot(wavelengths, mean, "o-", color=color, label=f"{label} (n={len(spectra)})")
         axis.fill_between(wavelengths, mean - std, mean + std, color=color, alpha=0.15)
@@ -168,7 +166,7 @@ def main():
     directory = Path(config["paths"]["annotation_plots"])
     parallel_groups = {}
     for unannotated in (False, True):
-        # EuroSAT reale usa valori scalati; i TIFF sintetici sono già riflettanze.
+        # Real EuroSAT values are scaled; generated TIFFs already contain reflectance values.
         real = collect_spectra(
             root / "real" / "tiff", root / "real" / "mask",
             config["data"]["normalization_max"], mask_class, unannotated,
@@ -178,16 +176,16 @@ def main():
         )
         metrics = plot_rmc(real, fake, config, directory, unannotated)
         parallel_groups[unannotated] = (real, fake)
-        region = "Non annotati" if unannotated else f"Annotati {mask_class}"
+        region = "Unannotated" if unannotated else f"Annotated {mask_class}"
         print(
-            f"{region} — real: {len(real)} immagini; generated: {len(fake)} immagini; "
-            f"distanza euclidea RMC: {metrics['rmc_euclidean_distance']:.6f}; "
+            f"{region} — real: {len(real)} images; generated: {len(fake)} images; "
+            f"RMC Euclidean distance: {metrics['rmc_euclidean_distance']:.6f}; "
             f"SAM: {metrics['rmc_sam_degrees']:.6f}°"
         )
     plot_rmc_std_parallel(
         parallel_groups[False], parallel_groups[True], config, directory
     )
-    print(f"Grafici salvati in {directory}")
+    print(f"Plots saved to {directory}")
 
 
 if __name__ == "__main__":

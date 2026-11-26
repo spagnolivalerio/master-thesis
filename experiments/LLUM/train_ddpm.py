@@ -1,5 +1,3 @@
-"""Training del DDPM sulle abundance ILR class-specific."""
-
 import math
 import sys
 from pathlib import Path

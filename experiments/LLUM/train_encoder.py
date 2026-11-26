@@ -260,7 +260,7 @@ def main():
         },
     )
 
-    # Start training
+    # Start the training loop.
     for epoch in range(start_epoch, settings["epochs"] + 1):
         model.train()
         sampler.set_epoch(epoch)

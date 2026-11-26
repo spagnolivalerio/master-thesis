@@ -1,5 +1,3 @@
-"""Sampling di una classe con il generatore dell'evaluation per-class."""
-
 import argparse
 import sys
 from pathlib import Path
@@ -61,7 +59,7 @@ def main():
         index += 1
     directory = root / f"{name}-sampling_{index}-{run_name}"
     generate_samples(ddpm, unmixing, checkpoint, config, args, directory / "samples", device)
-    print(f"Risultati salvati in {directory}")
+    print(f"Results saved to {directory}")
 
 
 if __name__ == "__main__":

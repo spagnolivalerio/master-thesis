@@ -1,5 +1,3 @@
-"""Compare whole-image RMC means and variability across all classes."""
-
 import json
 from pathlib import Path
 
@@ -60,7 +58,7 @@ def find_generated_samples(approach, classes):
             f"Nessuna cartella samples completa per {approach} sotto {root}"
         )
     selected = max(candidates, key=lambda item: item[:2])[2]
-    print(f"Campioni {approach}: {selected}")
+    print(f"Samples for {approach}: {selected}")
     return selected
 
 
@@ -188,7 +186,7 @@ def main():
     plot_std_parallel(
         classes, spectra, config, OUTPUT_DIRECTORY / "global_rmc_std_parallel.png"
     )
-    print(f"Confronto RMC completo per {len(classes)} classi: {OUTPUT_DIRECTORY}")
+    print(f"RMC comparison completed for {len(classes)} classes: {OUTPUT_DIRECTORY}")
 
 
 if __name__ == "__main__":

@@ -1,5 +1,3 @@
-"""Generazione ed evaluation RMC con decodifica class-specific."""
-
 import argparse
 import json
 import sys

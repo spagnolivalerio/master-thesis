@@ -1,14 +1,3 @@
-"""Preparazione dei dati, coordinate ILR e gestione delle run dell'esperimento.
-
-Le bande vengono standardizzate con statistiche comuni a tutte le classi.
-Le abundance vengono invece trasformate in coordinate ILR e standardizzate
-con statistiche distinte per classe, prima di essere usate dal DDPM.
-
-Forme dei tensori: B = batch, C = bande, K = basi, H/W = dimensioni spaziali.
-Le immagini hanno forma [B,C,H,W], le abundance [B,K,H,W] e le coordinate
-ILR [B,K-1,H,W]. Le statistiche sono stimate esclusivamente sul training set.
-"""
-
 import json
 import math
 import random
@@ -44,15 +33,15 @@ def _raw_ILR(abundances, epsilon):
     """Convert abundance maps to unstandardized ILR coordinates."""
     if abundances.ndim != 4 or abundances.shape[1] < 2:
         raise ValueError("Le abundance devono avere forma [B,K,H,W]")
-    # Evita log(0).
+    # Avoid log(0).
     positive_abundances = abundances.float().clamp_min(epsilon)
     logarithms = positive_abundances.log()
-    # CLR (centered log-ratio): i K logaritmi centrati hanno somma zero.
+    # CLR (centered log-ratio): the K centered logarithms sum to zero.
     clr = logarithms - logarithms.mean(dim=1, keepdim=True)
     basis = helmert_basis(
         positive_abundances.shape[1], dtype=clr.dtype, device=clr.device
     )
-    # Proietta da K logaritmi centrati a K-1 coordinate ILR per pixel.
+    # Project the K centered logarithms to K-1 ILR coordinates per pixel.
     return torch.einsum("bkhw,kq->bqhw", clr, basis)
 
 
@@ -68,7 +57,7 @@ def _class_statistics(statistics, labels, reference):
         dtype=reference.dtype,
         device=reference.device,
     )
-    # Da [num_classes,K-1] a [B,K-1,1,1], sul device e nel dtype del latente.
+    # Reshape [num_classes,K-1] to [B,K-1,1,1] on the latent device and dtype.
     class_mean = mean.index_select(0, labels)
     class_std = std.index_select(0, labels)
     return class_mean[:, :, None, None], class_std[:, :, None, None]
@@ -84,7 +73,7 @@ def to_ILR(abundances, labels, statistics):
 def from_ILR(latents, labels, statistics):
     """Convert standardized ILR coordinates to positive unit-sum abundances."""
     if latents.ndim != 4 or not torch.isfinite(latents).all():
-        raise ValueError("Latenti ILR non validi")
+        raise ValueError("Latent variables not valid")
     mean, std = _class_statistics(statistics, labels, latents)
     raw_latents = latents.float() * std + mean
     basis = helmert_basis(
@@ -92,8 +81,8 @@ def from_ILR(latents, labels, statistics):
         dtype=raw_latents.dtype,
         device=raw_latents.device,
     )
-    # Ricostruisce i K logaritmi centrati; la softmax li riporta sul simplesso,
-    # cioè nell'insieme dei pesi positivi con somma uno.
+    # Reconstruct the K centered logarithms; softmax maps them back to the simplex,
+    # the set of positive weights that sum to one.
     clr = torch.einsum("bqhw,kq->bkhw", raw_latents, basis)
     abundances = torch.softmax(clr, dim=1).clamp_min(statistics["epsilon"])
     return abundances / abundances.sum(dim=1, keepdim=True)
@@ -101,11 +90,14 @@ def from_ILR(latents, labels, statistics):
 
 @torch.inference_mode()
 def compute_ILR_statistics(model, loader, config, device):
-    """Estimate per-class ILR means and standard deviations from training pixels."""
+    """
+    Estimate per-class ILR means and standard deviations from training pixels such a way to
+    normalize ILR cordinates.
+    """
     model.eval()
     num_classes = config["data"]["num_classes"]
     latent_channels = config["model"]["num_bases"] - 1
-    # Accumula somme in float64 su CPU, senza conservare tutti i latenti.
+    # Accumulate sums in float64 on the CPU without storing all latent values.
     coordinate_sum = torch.zeros(num_classes, latent_channels, dtype=torch.float64)
     squared_sum = torch.zeros_like(coordinate_sum)
     pixel_counts = torch.zeros(num_classes, dtype=torch.float64)
@@ -125,8 +117,8 @@ def compute_ILR_statistics(model, loader, config, device):
     if (pixel_counts == 0).any():
         raise RuntimeError("Impossibile stimare ILR: manca almeno una classe")
     mean = coordinate_sum / pixel_counts[:, None]
-    # Varianza di popolazione: E[x²] - E[x]². Il clamp elimina piccoli valori
-    # negativi dovuti all'arrotondamento, non una varianza realmente negativa.
+    # Population variance: E[x²] - E[x]². Clamping removes small negative values
+    # caused by rounding; the true variance is not negative.
     variance = (squared_sum / pixel_counts[:, None] - mean.square()).clamp_min(0)
     std = variance.sqrt().clamp_min(config["simplex"]["statistics_epsilon"])
     return {
@@ -141,7 +133,7 @@ def compute_ILR_statistics(model, loader, config, device):
 
 
 class BalancedBatchSampler(Sampler):
-    """Genera batch con lo stesso numero di immagini per ciascuna classe.
+    """Yield batches with the same number of images from each class.
 
     Gli indici si riferiscono al dataset completo, ma appartengono allo split
     fornito. Le classi più piccole vengono ripetute per riempire tutti i batch.
@@ -178,8 +170,8 @@ class BalancedBatchSampler(Sampler):
         class_pools = {}
         for label, indices in self.class_indices.items():
             pool = []
-            # Ogni passaggio mescola tutti gli indici della classe. Ripete i
-            # passaggi finché ci sono abbastanza campioni per un'epoca intera.
+            # Each pass shuffles all indices for the class. Repeat passes
+            # until there are enough samples for a full epoch.
             num_repeats = math.ceil(required_per_class / len(indices))
             for _ in range(num_repeats):
                 order = torch.randperm(len(indices), generator=generator).tolist()
@@ -191,7 +183,7 @@ class BalancedBatchSampler(Sampler):
             batch = []
             for label in sorted(class_pools):
                 batch.extend(class_pools[label][start:end])
-            # Mescola anche le posizioni nel batch, senza cambiarne il bilanciamento.
+            # Also shuffle positions within the batch without changing its balance.
             order = torch.randperm(len(batch), generator=generator).tolist()
             yield [batch[position] for position in order]
 
@@ -276,7 +268,7 @@ def compute_band_stats(dataset, train_indices, config):
     pixel_count = 0
     for images, _ in loader:
         reflectance = images.double() / config["data"]["normalization_max"]
-        # Somma su batch, altezza e larghezza: resta un valore per banda.
+        # Sum over batch, height, and width, leaving one value per band.
         band_sum += reflectance.sum((0, 2, 3))
         squared_sum += reflectance.square().sum((0, 2, 3))
         pixel_count += images.shape[0] * images.shape[2] * images.shape[3]
@@ -383,7 +375,7 @@ def save_generated_pair(image, ms_path, rgb_path, band_stats, config):
     reflectance = denormalize_bands(image.float().cpu(), band_stats).clamp_min(0)
     if not torch.isfinite(reflectance).all():
         raise FloatingPointError("Il sampling ha prodotto NaN o Inf")
-    # I TIFF memorizzano [H,W,C], mentre PyTorch usa [C,H,W].
+    # TIFFs store [H,W,C], while PyTorch uses [C,H,W].
     ms_array = reflectance.permute(1, 2, 0).numpy().astype(np.float32)
     tifffile.imwrite(ms_path, ms_array)
     rgb = reflectance[[3, 2, 1]] / config["data"]["rgb_display_max"]

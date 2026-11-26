@@ -1,5 +1,3 @@
-"""Compute overall clean-FID from an existing FID_RGB comparison run."""
-
 import argparse
 import csv
 import json
@@ -113,7 +111,7 @@ def main():
     (run_directory / "fid_overall.json").write_text(
         json.dumps(results, indent=2), encoding="utf-8"
     )
-    print(f"Risultati salvati in {run_directory}")
+    print(f"Results saved to {run_directory}")
 
 
 if __name__ == "__main__":

@@ -200,7 +200,7 @@ def main():
         for key in ("rmc_rmse", "rmc_euclidean_distance", "rmc_sam_degrees")
     }
     print(json.dumps(macro, indent=2))
-    print(f"Valutazione salvata in {result_directory}")
+    print(f"Evaluation saved to {result_directory}")
     return result_directory
 
 
