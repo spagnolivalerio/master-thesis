@@ -97,7 +97,6 @@ def compute_ILR_statistics(model, loader, config, device):
     model.eval()
     num_classes = config["data"]["num_classes"]
     latent_channels = config["model"]["num_bases"] - 1
-    # Accumulate sums in float64 on the CPU without storing all latent values.
     coordinate_sum = torch.zeros(num_classes, latent_channels, dtype=torch.float64)
     squared_sum = torch.zeros_like(coordinate_sum)
     pixel_counts = torch.zeros(num_classes, dtype=torch.float64)

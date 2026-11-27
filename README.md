@@ -46,17 +46,18 @@ La [documentazione tecnica](kaggle/stable-diffusion-msi.md) collega architettura
 normalizzazioni, flussi dei tensori e funzioni del notebook alle specifiche del
 progetto, con una guida ai punti da modificare e alle analisi dei risultati.
 
-Per proseguire solo lo stadio SD di altre dieci epoche, importa su Kaggle
-[`stable-diffusion-msi-continue-sd.ipynb`](kaggle/stable-diffusion-msi-continue-sd.ipynb),
-collega l'output completo della run precedente e il dataset EuroSAT MS, poi
-esegui tutte le celle. Il notebook ripristina lo stato di training da `latest.pt`
-e mantiene congelato lo stesso VAE. Al termine esegue sampling dal best EMA
-ed evaluation sul test, salvando campioni MS/RGB, metriche, grafici e report.
+Per proseguire lo stadio SD, collega su Kaggle l'output completo della run
+precedente e il dataset EuroSAT MS, aumenta `sd_training["epochs"]` in
+[`stable-diffusion-msi.ipynb`](kaggle/stable-diffusion-msi.ipynb) ed esegui
+tutte le celle. Il notebook ripristina automaticamente `latest.pt`, il VAE con
+hash compatibile e il precedente `best.pt`; non serve un notebook separato.
+Se sono collegati più output, imposta esplicitamente
+`sd_training["resume_checkpoint"]` con il percorso del checkpoint SD desiderato.
 
-Per generare **2500 immagini River** dal best EMA della continuazione, usa
+Per generare **2500 immagini River** dal best EMA dell'ultima run SD, usa
 [`stable-diffusion-msi-sample-river.ipynb`](kaggle/stable-diffusion-msi-sample-river.ipynb).
-Collega l'output completo della continuazione, abilita GPU e Internet ed esegui
+Collega l'output completo della run, abilita GPU e Internet ed esegui
 tutte le celle: il notebook salva TIFF a 13 bande in riflettanza float32 e PNG RGB
-corrispondenti sotto `outputs/results/`, senza richiedere EuroSAT. La continuazione
-ora esporta anche il VAE associato; per output precedenti collega anche la run
-originale che contiene il suo checkpoint VAE `best.pt`.
+corrispondenti sotto `outputs/results/`, senza richiedere EuroSAT. Per output
+meno recenti, collega anche la run che contiene il checkpoint VAE `best.pt`
+associato.

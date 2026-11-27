@@ -744,9 +744,12 @@ plausibilità fisica di uno spettro.
 ### 3.7 Checkpoint, run e dipendenze da preservare
 
 Il sistema conserva due famiglie di run, VAE e SD. `prepare_run` sceglie per
-il resume la run con indice numerico maggiore fra quelle dotate di `latest.pt`,
-oppure il percorso esplicito `resume_checkpoint`. Con `resume=False` crea una
-nuova run; specificare contemporaneamente un checkpoint di resume viene rifiutato.
+il resume la run locale con indice numerico maggiore fra quelle dotate di
+`latest.pt`, oppure il percorso esplicito `resume_checkpoint`. All'avvio,
+`configure_kaggle_resume` cerca automaticamente un unico output Kaggle
+collegato e configura il suo `latest.pt` SD e il VAE con hash compatibile.
+Con `resume=False` crea una nuova run; specificare contemporaneamente un
+checkpoint di resume viene rifiutato.
 
 `resume_settings` richiede coerenza di architettura, impostazioni di training,
 batch, seed, dati e, per SD, adapter/prompt/CFG. Esclude dal confronto il numero
@@ -779,11 +782,13 @@ di riconoscere la ripresa. `global_step` conta i batch di training tentati,
 anche quando AMP salta un aggiornamento; il campo `optimizer_step` nei log
 indica se l'aggiornamento è stato considerato valido.
 
-Per continuare da un output Kaggle collegato come input, servono `latest.pt`
-e il corrispondente `best.pt` nella stessa directory. `prepare_run` copia il
-best nel percorso scrivibile della run. Per SD devono essere disponibili anche
-il VAE di identico hash e la base preaddestrata della revisione richiesta.
-Usare una sessione con directory di run non ambigue: i training rileggono un
+Per continuare da un output Kaggle collegato come input, basta collegare un
+solo output completo e aumentare `sd_training["epochs"]` nel notebook
+principale. Il notebook trova `latest.pt`, verifica l'hash del VAE e ripristina
+automaticamente anche il VAE e `best.pt` corrispondenti. Se sono collegati più
+output, impostare `sd_training["resume_checkpoint"]` sul `latest.pt` SD
+desiderato. Per SD devono essere disponibili anche il VAE di identico hash e
+la base preaddestrata della revisione richiesta. I training rileggono un
 `latest.pt` già presente nella directory locale della run.
 
 ## 4. Preview, risultati e analisi
