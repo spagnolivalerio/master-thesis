@@ -191,7 +191,7 @@ Alla fine dell'epoca copia i pesi EMA nella U-Net per validation, preview e best
 
 ## 8. Ablation delle basi (ablation_test.py)
 
-L'ablation confronta ogni coppia (i,j): `j` condiziona il DDPM e seleziona le statistiche ILR; `i` seleziona il banco di basi del decoder. Per ogni cella calcola SID, SAM e RMSE tra la RMC media generata con abundance condizionate su `j` e decodificata con le basi `i`, e la RMC media reale della classe `j`. SID e RMSE usano le RMC normalizzate come distribuzioni spettrali. Sono incluse anche le coppie diagonali. Con 10 classi e 100 immagini per coppia produce 10×10×100 = 10.000 immagini. Ogni elemento riceve un latente gaussiano iniziale indipendente. I file sono in `samples/<classe_decoder>/{MS,RGB}` e riportano classe decoder e classe di condizionamento nel nome.
+L'ablation confronta ogni coppia (i,j): `j` condiziona il DDPM e seleziona le statistiche ILR; `i` seleziona il banco di basi del decoder. Per ogni cella calcola SID e SAM tra la RMC media generata con abundance condizionate su `j` e decodificata con le basi `i`, e la RMC media reale della classe `j`; calcola inoltre RMSE sulle RMC in riflettanza e Sliced Wasserstein-1 di POT sulle distribuzioni degli spettri medi per immagine. Sono incluse anche le coppie diagonali. Con 10 classi e 100 immagini per coppia produce 10×10×100 = 10.000 immagini. Ogni elemento riceve un latente gaussiano iniziale indipendente. I file sono in `samples/<classe_decoder>/{MS,RGB}` e riportano classe decoder e classe di condizionamento nel nome.
 
 [**parse_args()**](ablation_test.py) — Legge config, immagini per coppia, batch, passi DDIM e seed. --images-per-class è alias di --images-per-pair.
 

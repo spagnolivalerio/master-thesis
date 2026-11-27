@@ -9,6 +9,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+import ot
 import torch
 from tqdm import tqdm
 
@@ -143,7 +144,7 @@ def real_test_paths(dataset, checkpoint, classes, images_per_pair):
     return {name: paths[:images_per_pair] for name, paths in paths_by_class.items()}
 
 
-def confusion_matrices(samples_directory, classes, real):
+def confusion_matrices(samples_directory, classes, real, projections, seed):
     """Compare every conditioning/decoder pair with its conditioning class RMC."""
     generated_paths = {
         (base, condition): sorted(
@@ -160,6 +161,7 @@ def confusion_matrices(samples_directory, classes, real):
     sid_distances = np.zeros((len(classes), len(classes)))
     sam_distances = np.zeros_like(sid_distances)
     rmse_distances = np.zeros_like(sid_distances)
+    sliced_wasserstein_distances = np.zeros_like(sid_distances)
     for row, condition in enumerate(classes):
         for column, base in enumerate(classes):
             generated_curves = generated_rmc[(base, condition)]
@@ -175,7 +177,10 @@ def confusion_matrices(samples_directory, classes, real):
             rmse_distances[row, column] = np.sqrt(
                 np.mean((raw_real_mean - raw_generated_mean) ** 2)
             )
-    return sid_distances, sam_distances, rmse_distances
+            sliced_wasserstein_distances[row, column] = rmc_sliced_wasserstein(
+                real[condition], generated_curves, projections, seed
+            )
+    return sid_distances, sam_distances, rmse_distances, sliced_wasserstein_distances
 
 
 def normalized_mean_rmcs(real, generated):
@@ -195,7 +200,20 @@ def rmc_sid(real_distribution, generated_distribution):
     )
 
 
-def summarize_rmc_metrics(values):
+def rmc_sliced_wasserstein(real, generated, projections, seed):
+    """Return POT's sliced 1-Wasserstein distance between image-level spectra."""
+    return float(
+        ot.sliced_wasserstein_distance(
+            real,
+            generated,
+            n_projections=projections,
+            p=1,
+            seed=seed,
+        )
+    )
+
+
+def summarize_rmc_metrics(values, projections, seed):
     """Compute aggregate per-class RMC metrics without producing plots."""
     metrics = {}
     for class_name, samples in values.items():
@@ -207,6 +225,9 @@ def summarize_rmc_metrics(values):
             "rmc_mae": float(np.mean(np.abs(difference))),
             "rmc_sid": rmc_sid(real_mean, generated_mean),
             "rmc_sam_degrees": rmc_sam_degrees(real, generated),
+            "rmc_sliced_wasserstein": rmc_sliced_wasserstein(
+                real, generated, projections, seed
+            ),
         }
     return metrics
 
@@ -262,12 +283,18 @@ def main():
             else args.inference_steps
         ),
         "seed": config["experiment"]["seed"] if args.seed is None else args.seed,
+        "sliced_wasserstein_projections": config["evaluation"][
+            "sliced_wasserstein_projections"
+        ],
     }
     if min(
-        settings["images_per_pair"], settings["batch_size"], settings["inference_steps"]
+        settings["images_per_pair"],
+        settings["batch_size"],
+        settings["inference_steps"],
+        settings["sliced_wasserstein_projections"],
     ) <= 0:
         raise ValueError(
-            "Images per pair, batch size, and inference steps must be positive"
+            "Images per pair, batch size, inference steps, and projections must be positive"
         )
     set_seed(settings["seed"])
 
@@ -330,9 +357,19 @@ def main():
         }
         for name in classes
     }
-    metrics = summarize_rmc_metrics(values)
-    sid_distances, sam_distances, rmse_distances = confusion_matrices(
-        samples_directory, classes, real
+    metrics = summarize_rmc_metrics(
+        values,
+        settings["sliced_wasserstein_projections"],
+        settings["seed"],
+    )
+    sid_distances, sam_distances, rmse_distances, sliced_wasserstein_distances = (
+        confusion_matrices(
+            samples_directory,
+            classes,
+            real,
+            settings["sliced_wasserstein_projections"],
+            settings["seed"],
+        )
     )
     plots_directory = result_directory / "plots"
     plots_directory.mkdir(parents=True, exist_ok=True)
@@ -353,6 +390,12 @@ def main():
         classes,
         plots_directory / "condition_decoder_rmc_rmse.png",
         "RMSE",
+    )
+    save_distance_matrix(
+        sliced_wasserstein_distances,
+        classes,
+        plots_directory / "condition_decoder_rmc_sliced_wasserstein.png",
+        "Sliced Wasserstein",
     )
     summary = {
         "checkpoint": str(checkpoint_path),
@@ -386,6 +429,16 @@ def main():
             "values": [
                 [None if np.isnan(value) else float(value) for value in row]
                 for row in rmse_distances
+            ],
+        },
+        "condition_decoder_rmc_sliced_wasserstein_matrix": {
+            "abundance_conditioning_classes_j": classes,
+            "decoder_basis_classes_i": classes,
+            "metric": "POT sliced 1-Wasserstein distance across random projections of the per-image mean spectra in reflectance units",
+            "projections": settings["sliced_wasserstein_projections"],
+            "values": [
+                [None if np.isnan(value) else float(value) for value in row]
+                for row in sliced_wasserstein_distances
             ],
         },
         "macro_metrics": {

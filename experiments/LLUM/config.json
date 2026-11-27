@@ -94,7 +94,8 @@
   "evaluation": {
     "images_per_class": 100,
     "batch_size": 8,
-    "inference_steps": 50
+    "inference_steps": 50,
+    "sliced_wasserstein_projections": 128
   },
   "annotation_evaluation": {
     "mask_class": "water",
