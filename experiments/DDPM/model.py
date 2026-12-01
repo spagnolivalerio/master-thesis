@@ -2,7 +2,6 @@ from diffusers import UNet2DModel
 
 
 def create_model(config):
-    """Create the class-conditional diffusion U-Net."""
     data = config["data"]
     model = config["model"]
     channels = tuple(

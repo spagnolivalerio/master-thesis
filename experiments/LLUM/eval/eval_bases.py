@@ -20,7 +20,6 @@ from experiments.LLUM.utils import latest_checkpoint, load_config
 
 
 def next_result_directory(root, experiment_name, run_name):
-    """Create the next evaluation directory for the selected checkpoint run."""
     root.mkdir(parents=True, exist_ok=True)
     index = 1
     while (root / f"{experiment_name}-eval_{index}-{run_name}").exists():
@@ -137,7 +136,6 @@ def pairwise_mmd(bases):
 
 
 def save_mmd_results(distances, bandwidth_squared, classes, directory):
-    """Save the pairwise MMD matrix as JSON, CSV, and a labeled heatmap."""
     report = {
         "kernel": "RBF",
         "estimator": "biased",
@@ -179,7 +177,6 @@ def save_mmd_results(distances, bandwidth_squared, classes, directory):
 
 
 def main():
-    """Load the best checkpoint, save the MDS plots, and compare class bases."""
     config = load_config()
     experiment_name = config["experiment"]["name"]
     checkpoint_prefix = f"{experiment_name}_ddpm"

@@ -33,7 +33,7 @@ def read_region_spectrum(image_path, mask_path, scale, mask_class, unannotated=F
     if not selected.any():
         if unannotated:
             return None
-        raise ValueError(f"Nessun pixel {mask_class!r} in {mask_path}")
+        raise ValueError(f"No {mask_class!r} pixels in {mask_path}")
     image = tifffile.imread(image_path).astype(np.float64) / scale
     return image[selected].mean(axis=0)
 
@@ -47,9 +47,9 @@ def collect_spectra(image_directory, mask_directory, scale, mask_class, unannota
         if spectrum is not None:
             spectra.append(spectrum)
     if len(spectra) < 2:
-        region = "non annotati" if unannotated else f"annotati {mask_class!r}"
+        region = "unannotated" if unannotated else f"annotated {mask_class!r}"
         raise ValueError(
-            f"Servono almeno due immagini con pixel {region} per stimare la varianza: {image_directory}"
+            f"At least two images with {region} pixels are needed to estimate the variance: {image_directory}"
         )
     return np.stack(spectra)
 
@@ -62,7 +62,6 @@ def plot_rmc(real, fake, config, directory, unannotated=False):
     figure, axis = plt.subplots(figsize=(12, 7))
     for label, spectra, color in (("Real", real, "black"), ("Generated", fake, "#E15759")):
         mean = spectra.mean(axis=0)[order]
-        # SD is the square root of the sample variance and has the same units as reflectance.
         std = spectra.std(axis=0, ddof=1)[order]
         axis.plot(wavelengths, mean, "o-", color=color, label=f"{label} (n={len(spectra)})")
         axis.fill_between(wavelengths, mean - std, mean + std, color=color, alpha=0.15)
@@ -147,7 +146,6 @@ def plot_rmc_std_parallel(annotated, unannotated, config, directory):
 
 
 def main():
-    """Compare real and generated spectra for annotated and unannotated pixels."""
     config = load_config()
     root = Path(config["paths"]["annotation_images"])
     mask_class = config["annotation_evaluation"]["mask_class"]

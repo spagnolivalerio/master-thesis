@@ -33,7 +33,6 @@ from experiments.LLUM.utils import (
 
 
 def parse_args(config):
-    """Parse evaluation options, defaulting to values from the experiment config."""
     parser = argparse.ArgumentParser(description="Evaluation per-class unmixing")
     parser.add_argument(
         "--images-per-class",
@@ -48,12 +47,11 @@ def parse_args(config):
         type=int,
         default=config["evaluation"]["inference_steps"],
     )
-    parser.add_argument("--path", type=Path, help="Directory samples/ esistente")
+    parser.add_argument("--path", type=Path, help="Existing samples/ directory")
     return parser.parse_args()
 
 
 def next_result_directory(root, run_name):
-    """Create the next numbered evaluation directory for a checkpoint run."""
     root.mkdir(parents=True, exist_ok=True)
     index = 1
     while (root / f"LLUM-eval_{index}-{run_name}").exists():
@@ -65,7 +63,6 @@ def next_result_directory(root, run_name):
 
 @torch.inference_mode()
 def generate_samples(ddpm, unmixing, checkpoint, config, args, root, device):
-    """Generate samples for each class and save paired TIFF and RGB files."""
     scheduler = create_sampling_scheduler(config)
     selected_classes = list(enumerate(checkpoint["classes"]))
     class_name = getattr(args, "class_name", None)
@@ -74,7 +71,7 @@ def generate_samples(ddpm, unmixing, checkpoint, config, args, root, device):
     suffix = getattr(args, "suffix", "_eval")
     progress = tqdm(
         total=args.images_per_class * len(selected_classes),
-        desc="Generazione per classe",
+        desc="Generating per class",
         dynamic_ncols=True,
     )
     for class_index, class_name in selected_classes:
@@ -122,12 +119,11 @@ def spectra(paths, scale):
         image = tifffile.imread(path).astype(np.float64)
         values.append((image / scale).mean((0, 1)))
     if not values:
-        raise ValueError("Nessuna immagine per il calcolo RMC")
+        raise ValueError("No images for the RMC computation")
     return np.stack(values)
 
 
 def draw(axis, real, generated, class_name, config):
-    """Plot real and generated mean RMCs and return their summary metrics."""
     wavelengths = np.asarray(config["data"]["wavelengths_nm"])
     order = np.argsort(wavelengths)
     wavelengths = wavelengths[order]
@@ -154,13 +150,11 @@ def draw(axis, real, generated, class_name, config):
 
 
 def rmc_euclidean_distance(real, generated):
-    """Return Euclidean distance between the mean real and generated RMCs."""
     difference = generated.mean(axis=0) - real.mean(axis=0)
     return float(np.linalg.norm(difference))
 
 
 def rmc_sam_degrees(real, generated):
-    """Return SAM in degrees between the real and generated mean RMC vectors."""
     real_mean = real.mean(axis=0)
     generated_mean = generated.mean(axis=0)
     cosine = np.dot(real_mean, generated_mean) / max(
@@ -175,7 +169,6 @@ def save_plots(
     directory,
     title="Real and generated RMCs with class-specific bases",
 ):
-    """Save per-class and aggregate RMC plots and collect metrics."""
     directory.mkdir(parents=True, exist_ok=True)
     metrics = {}
     maximum = max(
@@ -222,7 +215,6 @@ def save_plots(
 
 
 def main():
-    """Generate or load samples, evaluate their RMCs, and save evaluation results."""
     config = load_config()
     args = parse_args(config)
     set_seed(config["experiment"]["seed"])
@@ -231,7 +223,7 @@ def main():
         config["paths"]["ddpm_checkpoints"], prefix, "best"
     )
     if checkpoint_path is None:
-        raise FileNotFoundError("Nessun checkpoint best del DDPM per-class")
+        raise FileNotFoundError("No best checkpoint found for the per-class DDPM")
     checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=False)
     if args.path is None:
         device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -265,7 +257,7 @@ def main():
     for class_name in dataset.classes:
         generated = sorted((samples_directory / class_name / "MS").glob("*.tif"))
         if min(len(real_paths[class_name]), len(generated)) < args.images_per_class:
-            raise ValueError(f"Campioni insufficienti per {class_name}")
+            raise ValueError(f"Not enough samples for {class_name}")
         values[class_name] = {
             "real": spectra(
                 real_paths[class_name][: args.images_per_class],

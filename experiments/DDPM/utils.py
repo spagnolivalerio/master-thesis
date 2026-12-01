@@ -19,9 +19,8 @@ class BalancedBatchSampler(Sampler):
     """Yield batches with the same number of samples from each class."""
 
     def __init__(self, indices, targets, batch_size, num_classes, seed):
-        """Initialize a sampler that balances classes within each batch."""
         if batch_size % num_classes:
-            raise ValueError("batch_size deve essere multiplo di num_classes")
+            raise ValueError("batch_size must be a multiple of num_classes")
         self.samples_per_class = batch_size // num_classes
         self.seed = seed
         self.epoch = 0
@@ -30,20 +29,17 @@ class BalancedBatchSampler(Sampler):
             self.class_indices[targets[index]].append(index)
         empty = [str(label) for label, values in self.class_indices.items() if not values]
         if empty:
-            raise ValueError("Classi prive di campioni nello split: " + ", ".join(empty))
+            raise ValueError("Classes with no samples in the split: " + ", ".join(empty))
         largest = max(len(values) for values in self.class_indices.values())
         self.num_batches = math.ceil(largest / self.samples_per_class)
 
     def set_epoch(self, epoch):
-        """Set the epoch used to deterministically reshuffle class indices."""
         self.epoch = epoch
 
     def __len__(self):
-        """Return the number of balanced batches in an epoch."""
         return self.num_batches
 
     def __iter__(self):
-        """Yield batches containing the same number of samples per class."""
         generator = torch.Generator().manual_seed(self.seed + self.epoch)
         required = self.num_batches * self.samples_per_class
         pools = {}
@@ -77,7 +73,6 @@ def load_config(path=CONFIG_PATH):
 
 
 def set_seed(seed):
-    """Seed Python, NumPy, and PyTorch random generators."""
     random.seed(seed)
     np.random.seed(seed)
     torch.manual_seed(seed)
@@ -85,7 +80,6 @@ def set_seed(seed):
 
 
 def get_random_state():
-    """Capture random-generator states for a reproducible checkpoint resume."""
     state = {
         "python": random.getstate(),
         "numpy": np.random.get_state(),
@@ -97,7 +91,6 @@ def get_random_state():
 
 
 def set_random_state(state):
-    """Restore Python, NumPy, and PyTorch random-generator states."""
     random.setstate(state["python"])
     np.random.set_state(state["numpy"])
     torch.set_rng_state(state["torch"])
@@ -109,7 +102,7 @@ def split_indices(dataset, config):
     """Create reproducible stratified train, validation, and test indices."""
     split = config["data"]["split"]
     if not math.isclose(sum(split.values()), 1.0):
-        raise ValueError("Le percentuali dello split devono sommare a 1")
+        raise ValueError("Split fractions must sum to 1")
     generator = torch.Generator().manual_seed(config["experiment"]["seed"])
     train, validation, test = [], [], []
     for label in range(len(dataset.classes)):
@@ -157,7 +150,6 @@ def compute_band_stats(dataset, train_indices, config):
 
 
 def load_or_compute_band_stats(dataset, train_indices, config):
-    """Load compatible band statistics or compute and save them."""
     path = Path(config["paths"]["checkpoints"]) / "band_stats.json"
     expected = {
         "root": config["data"]["root"],
@@ -178,20 +170,17 @@ def load_or_compute_band_stats(dataset, train_indices, config):
 
 
 def apply_normalization(dataset, stats, config):
-    """Build the per-band standardization transform from saved statistics."""
     mean = torch.tensor(stats["mean"])[:, None, None]
     std = torch.tensor(stats["standard_deviation"])[:, None, None]
     scale = config["data"]["normalization_max"]
 
     def transform(image):
-        """Convert an input image to a normalized tensor."""
         return (image / scale - mean) / std
 
     dataset.transform = transform
 
 
 def denormalize(images, stats):
-    """Convert standardized image values back to reflectance."""
     shape = (1, -1, 1, 1) if images.ndim == 4 else (-1, 1, 1)
     mean = torch.as_tensor(stats["mean"], device=images.device).view(shape)
     std = torch.as_tensor(
@@ -201,7 +190,6 @@ def denormalize(images, stats):
 
 
 def append_log(path, values):
-    """Append one record to the run JSONL log."""
     path.parent.mkdir(parents=True, exist_ok=True)
     record = {"timestamp": datetime.now().isoformat(timespec="seconds"), **values}
     with path.open("a", encoding="utf-8") as file:
@@ -209,7 +197,6 @@ def append_log(path, values):
 
 
 def next_run_directory(root, experiment_name):
-    """Create the next available numbered run directory."""
     root.mkdir(parents=True, exist_ok=True)
     index = 1
     while (root / f"{experiment_name}-run_{index}").exists():
@@ -226,7 +213,6 @@ def latest_checkpoint(directory, suffix="latest"):
 
 
 def save_preview(images, path, stats, config):
-    """Save an RGB preview grid for the supplied multispectral samples."""
     reflectance = denormalize(images.float().cpu(), stats).clamp_min(0)
     rgb = reflectance[:, [3, 2, 1]] / config["data"]["rgb_display_max"]
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -234,7 +220,6 @@ def save_preview(images, path, stats, config):
 
 
 def save_generated_pair(image, ms_path, rgb_path, stats, config):
-    """Save a reflectance TIFF and its corresponding RGB preview."""
     reflectance = denormalize(image.float().cpu(), stats).clamp_min(0)
     tifffile.imwrite(
         ms_path,

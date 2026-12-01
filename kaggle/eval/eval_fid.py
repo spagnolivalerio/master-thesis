@@ -22,7 +22,6 @@ def load_config():
 
 
 def image_paths(directory):
-    """List RGB images for one class in a stable order."""
     return sorted(
         path for path in directory.iterdir()
         if path.is_file() and path.suffix.lower() in IMAGE_EXTENSIONS
@@ -30,12 +29,11 @@ def image_paths(directory):
 
 
 def evaluate_class(real_directory, fake_directory, device, settings):
-    """Compute FID between all real and generated images for one class."""
     real_paths = image_paths(real_directory)
     fake_paths = image_paths(fake_directory)
     for directory, paths in ((real_directory, real_paths), (fake_directory, fake_paths)):
         if len(paths) < 2:
-            raise ValueError(f"La FID richiede almeno due immagini RGB in {directory}")
+            raise ValueError(f"FID needs at least two RGB images in {directory}")
 
     arguments = {
         "batch_size": settings["batch_size"],
@@ -59,7 +57,6 @@ def evaluate_class(real_directory, fake_directory, device, settings):
 
 
 def format_table(rows):
-    """Format aligned result columns for plain-text output."""
     width = max(len("Class"), *(len(row["class"]) for row in rows))
     header = (
         f"{'Class':<{width}} | {'Real':>7} | {'Generated':>10} | "
@@ -103,7 +100,6 @@ def save_results(rows, config):
 
 
 def main():
-    """Compute and save per-class FID scores for the configured image sets."""
     config = load_config()
     paths = config["paths"]
     device = "cuda" if torch.cuda.is_available() else "cpu"

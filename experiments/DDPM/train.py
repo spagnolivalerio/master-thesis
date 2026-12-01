@@ -38,14 +38,13 @@ from experiments.DDPM.utils import (
 
 @torch.inference_mode()
 def compute_mse(model, loader, scheduler, config, device, use_fp16):
-    """Compute the diffusion noise-prediction MSE loss."""
     model.eval()
     total = 0.0
     count = 0
     generator = torch.Generator(device=device).manual_seed(
         config["experiment"]["seed"]
     )
-    for images, labels in tqdm(loader, desc="Validazione", leave=False):
+    for images, labels in tqdm(loader, desc="Validation", leave=False):
         images = images.to(device, non_blocking=True)
         labels = labels.to(device, non_blocking=True)
         noise = torch.randn(images.shape, generator=generator, device=device)
@@ -66,7 +65,6 @@ def compute_mse(model, loader, scheduler, config, device, use_fp16):
 
 
 def main():
-    """Train the DDPM diffusion model using its experiment configuration."""
     config = load_config()
     seed = config["experiment"]["seed"]
     set_seed(seed)
@@ -191,7 +189,6 @@ def main():
         },
     )
 
-    # --------- START TRAINING PHASE ---------#
     for epoch in range(start_epoch, config["training"]["epochs"] + 1):
         model.train()
         batch_sampler.set_epoch(epoch)
@@ -200,7 +197,7 @@ def main():
         sample_count = 0
         progress = tqdm(
             train_loader,
-            desc=f"Epoca {epoch}/{config['training']['epochs']}",
+            desc=f"Epoch {epoch}/{config['training']['epochs']}",
             dynamic_ncols=True,
         )
 
@@ -217,15 +214,11 @@ def main():
             noisy = training_scheduler.add_noise(images, noise, timesteps)
             model_labels = labels.clone()
 
-            # Apply classifier-free guidance conditioning.
+            # Drop the class label of random samples to train the unconditional model used by CFG.
             if config["cfg"].get("enabled", True):
-
-                # Create a boolean mask.
                 dropped = torch.rand(len(labels), device=device) < config["cfg"]["condition_dropout"]
-                # Apply the boolean mask to the batch labels.
                 model_labels[dropped] = config["data"]["num_classes"]
 
-            # Run the training step.
             with torch.autocast(device.type, dtype=torch.float16, enabled=use_fp16):
                 prediction = model(
                     noisy,
@@ -235,9 +228,7 @@ def main():
                 mse = F.mse_loss(prediction, noise)
                 loss = mse / accumulation
             scaler.scale(loss).backward()
-            # --------- END TRAINING PHASE ---------#
 
-            # Run the validation phase.
             update = step % accumulation == 0 or step == len(train_loader)
             if update:
                 scaler.unscale_(optimizer)
@@ -278,7 +269,7 @@ def main():
             },
         )
         tqdm.write(
-            f"Epoca {epoch}: MSE {train_mse:.4f}, val MSE {validation_mse:.4f}"
+            f"Epoch {epoch}: MSE {train_mse:.4f}, val MSE {validation_mse:.4f}"
         )
 
         if validation_mse < best_validation_mse:

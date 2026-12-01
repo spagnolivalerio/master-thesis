@@ -60,7 +60,7 @@ def generate_ddpm_samples(config, dataset, destination, device):
         Path(config["paths"]["checkpoints"]), suffix="best"
     )
     if checkpoint_path is None:
-        raise FileNotFoundError("Nessun checkpoint best della DDPM")
+        raise FileNotFoundError("No best DDPM checkpoint found")
     checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=False)
     model = create_ddpm_model(config).to(device)
     model.load_state_dict(checkpoint["model"])
@@ -104,7 +104,7 @@ def generate_llum_samples(config, dataset, destination, device):
         config["paths"]["ddpm_checkpoints"], prefix, "best"
     )
     if checkpoint_path is None:
-        raise FileNotFoundError("Nessun checkpoint best di LLUM")
+        raise FileNotFoundError("No best LLUM checkpoint found")
     checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=False)
     unmixing = ClassSpecificLatentUnmixingModel(
         config, checkpoint["unmixing_model"]["latent_bases"]
@@ -153,7 +153,7 @@ def calculate_fid(real_root, generated_root, results_file, settings, device):
     try:
         from cleanfid import fid
     except ImportError as error:
-        raise ImportError("Installa clean-fid con: pip install clean-fid") from error
+        raise ImportError("Install clean-fid with: pip install clean-fid") from error
 
     rows = []
     classes = sorted(path.name for path in generated_root.iterdir() if path.is_dir())
@@ -181,7 +181,7 @@ def calculate_overall_fid(run_directory):
     try:
         from cleanfid import fid
     except ImportError as error:
-        raise ImportError("Installa clean-fid con: pip install clean-fid") from error
+        raise ImportError("Install clean-fid with: pip install clean-fid") from error
 
     config = load_ddpm_config()
     settings = config["fid_evaluation"]
@@ -216,7 +216,7 @@ def calculate_overall_fid(run_directory):
             generated_count = sum(1 for path in generated_flat.iterdir() if path.is_file())
             if real_count != generated_count:
                 raise ValueError(
-                    f"Conteggi diversi per la FID complessiva: reali={real_count}, "
+                    f"Different counts for the overall FID: real={real_count}, "
                     f"{model_name}={generated_count}"
                 )
             score = fid.compute_fid(
@@ -276,8 +276,8 @@ def main():
     }
     if counts != real_counts:
         raise ValueError(
-            "EuroSAT_MS ed EuroSAT_RGB devono avere lo stesso numero di immagini "
-            f"per classe per un confronto bilanciato: MS={counts}, RGB={real_counts}"
+            "EuroSAT_MS and EuroSAT_RGB must have the same number of images "
+            f"per class for a balanced comparison: MS={counts}, RGB={real_counts}"
         )
     (output / "image_counts.json").write_text(
         json.dumps(counts, indent=2), encoding="utf-8"
@@ -294,7 +294,7 @@ def main():
     generate_llum_samples(llum_config, dataset, llum_generated, device)
 
     if not real_root.is_dir():
-        raise FileNotFoundError(f"Dataset RGB non trovato: {real_root}")
+        raise FileNotFoundError(f"RGB dataset not found: {real_root}")
     results = {}
     for name, generated in (("DDPM", ddpm_generated), ("LLUM", llum_generated)):
         print(f"Calculating clean FID for {name}", flush=True)

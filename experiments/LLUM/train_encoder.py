@@ -38,10 +38,9 @@ from experiments.LLUM.utils import (
 
 @torch.inference_mode()
 def validate(model, loader, device, use_fp16):
-    """Evaluate class-specific encoder reconstruction loss on the validation split."""
     model.eval()
     total, count = 0.0, 0
-    for images, labels in tqdm(loader, desc="Validazione encoder", leave=False):
+    for images, labels in tqdm(loader, desc="Encoder validation", leave=False):
         images = images.to(device, non_blocking=True)
         labels = labels.to(device, non_blocking=True)
         with torch.autocast(device.type, dtype=torch.float16, enabled=use_fp16):
@@ -53,14 +52,13 @@ def validate(model, loader, device, use_fp16):
 
 
 def spectral_axis(config):
-    """Return wavelength values ordered to match the spectral channels."""
+    """Return the wavelengths in ascending order and the band order that sorts them."""
     wavelengths = np.asarray(config["data"]["wavelengths_nm"])
     order = np.argsort(wavelengths)
     return wavelengths[order], order
 
 
 def save_bases(model, band_stats, classes, config, directory, epoch):
-    """Plot and save the learned per-class spectral bases."""
     mean = torch.tensor(band_stats["mean"])[None, None, :]
     std = torch.tensor(band_stats["standard_deviation"])[None, None, :]
     bases = model.latent_bases.detach().float().cpu() * std + mean
@@ -90,7 +88,6 @@ def save_bases(model, band_stats, classes, config, directory, epoch):
 
 @torch.inference_mode()
 def save_rmc(model, loader, band_stats, classes, config, directory, epoch, device):
-    """Save real and reconstructed mean RMC plots for each class."""
     model.eval()
     num_classes = len(classes)
     channels = config["data"]["channels"]
@@ -154,7 +151,6 @@ def save_rmc(model, loader, band_stats, classes, config, directory, epoch, devic
 
 
 def main():
-    """Train the class-specific abundance encoders and save diagnostics."""
     config = load_config()
     settings = config["encoder_training"]
     seed = config["experiment"]["seed"]
@@ -260,7 +256,6 @@ def main():
         },
     )
 
-    # Start the training loop.
     for epoch in range(start_epoch, settings["epochs"] + 1):
         model.train()
         sampler.set_epoch(epoch)
@@ -278,7 +273,7 @@ def main():
                 reconstruction = model(images, labels)["reconstruction"]
                 loss = F.mse_loss(reconstruction, images)
             if not torch.isfinite(loss):
-                raise FloatingPointError("Loss encoder non finita")
+                raise FloatingPointError("Non-finite encoder loss")
             scaler.scale(loss).backward()
             scaler.unscale_(optimizer)
             torch.nn.utils.clip_grad_norm_(model.parameters(), settings["max_grad_norm"])
@@ -360,7 +355,7 @@ def main():
             latest_path,
         )
         tqdm.write(
-            f"Encoder epoca {epoch}: train {train_mse:.5f}, "
+            f"Encoder epoch {epoch}: train {train_mse:.5f}, "
             f"validation {validation_mse:.5f}"
         )
     return best_path

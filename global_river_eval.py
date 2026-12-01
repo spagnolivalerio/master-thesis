@@ -47,7 +47,7 @@ def read_region_spectrum(image_path, mask_path, scale, mask_class, unannotated):
     if not selected.any():
         if unannotated:
             return None
-        raise ValueError(f"Nessun pixel {mask_class!r} in {mask_path}")
+        raise ValueError(f"No {mask_class!r} pixels in {mask_path}")
 
     image = tifffile.imread(image_path).astype(np.float64) / scale
     return image[selected].mean(axis=0)
@@ -64,15 +64,14 @@ def collect_spectra(region_directory, scale, mask_class, unannotated):
         if spectrum is not None:
             spectra.append(spectrum)
     if len(spectra) < 2:
-        region = "non annotati" if unannotated else f"annotati {mask_class!r}"
+        region = "unannotated" if unannotated else f"annotated {mask_class!r}"
         raise ValueError(
-            f"Servono almeno due spettri per i pixel {region}: {region_directory}"
+            f"At least two spectra are needed for {region} pixels: {region_directory}"
         )
     return np.stack(spectra)
 
 
 def collect_all_spectra(configs, mask_class):
-    """Load shared real references and generated spectra from all approaches."""
     real_config = configs["Real"]
     real_directory = real_config["paths"]["annotation_images"] / "real"
     groups = {}
@@ -99,7 +98,6 @@ def collect_all_spectra(configs, mask_class):
 
 
 def plot_rmc_comparison(groups, wavelengths, y_limits, output_path):
-    """Plot mean RMC curves for annotated and unannotated pixels."""
     order = np.argsort(wavelengths)
     wavelengths = np.asarray(wavelengths)[order]
     figure, axes = plt.subplots(1, 2, figsize=(17, 6), sharey=True)
@@ -169,7 +167,6 @@ def plot_rmc_std_parallel(groups, band_names, wavelengths, output_path):
 
 
 def main():
-    """Load all spectra and save the global comparison plots."""
     configs = {name: load_config(path) for name, path in CONFIG_PATHS.items()}
     ddpm_config = configs["DDPM"]
     mask_class = ddpm_config["annotation_evaluation"]["mask_class"]

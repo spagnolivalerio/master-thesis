@@ -23,12 +23,11 @@ from experiments.DDPM.utils import latest_checkpoint, load_config
 
 
 def parse_args():
-    """Parse the optional sample directory used for evaluation."""
-    parser = argparse.ArgumentParser(description="Valuta i campioni della DDPM")
+    parser = argparse.ArgumentParser(description="Evaluate DDPM samples")
     parser.add_argument(
         "--path",
         type=Path,
-        help="Directory samples/ esistente; se omessa esegue prima il sampling",
+        help="Existing samples/ directory; if omitted, sampling runs first",
     )
     return parser.parse_args()
 
@@ -37,18 +36,16 @@ def read_image_spectrum(path, scale):
     """Load an image and average its reflectance across spatial pixels."""
     image = tifffile.imread(path).astype(np.float64)
     if image.ndim != 3:
-        raise ValueError(f"TIFF non valido {path}: {image.shape}")
+        raise ValueError(f"Invalid TIFF {path}: {image.shape}")
     return (image / scale).mean(axis=(0, 1))
 
 
 def generated_paths(samples_directory, class_name):
-    """List generated multispectral TIFF files for one class."""
     directory = samples_directory / class_name / "MS"
     return sorted((*directory.glob("*.tif"), *directory.glob("*.tiff")))
 
 
 def real_paths_by_class(dataset, test_indices):
-    """Group real image paths by class for the selected dataset indices."""
     paths = {name: [] for name in dataset.classes}
     for index in test_indices:
         path, label = dataset.samples[index]
@@ -57,7 +54,6 @@ def real_paths_by_class(dataset, test_indices):
 
 
 def draw_comparison(axis, real, generated, class_name, config):
-    """Plot real and generated mean RMCs and return their RMSE."""
     order = np.argsort(config["data"]["wavelengths_nm"])
     wavelengths = np.asarray(config["data"]["wavelengths_nm"])[order]
     real_mean = real.mean(axis=0)[order]
@@ -84,13 +80,11 @@ def draw_comparison(axis, real, generated, class_name, config):
 
 
 def rmc_euclidean_distance(real, generated):
-    """Compute Euclidean distance between the mean real and generated RMCs."""
     difference = generated.mean(axis=0) - real.mean(axis=0)
     return float(np.linalg.norm(difference))
 
 
 def rmc_sam_degrees(real, generated):
-    """Compute the spectral angle between mean RMCs in degrees."""
     real_mean, generated_mean = real.mean(axis=0), generated.mean(axis=0)
     cosine = np.dot(real_mean, generated_mean) / max(
         np.linalg.norm(real_mean) * np.linalg.norm(generated_mean), 1e-12
@@ -99,7 +93,6 @@ def rmc_sam_degrees(real, generated):
 
 
 def save_plots(spectra, config, plots_directory):
-    """Save class-level RMC plots and return their metrics."""
     plots_directory.mkdir(exist_ok=True)
     metrics = {}
     maximum = max(
@@ -145,14 +138,13 @@ def save_plots(spectra, config, plots_directory):
 
 
 def main():
-    """Run DDPM sampling if needed, evaluate RMCs, and save results."""
     args = parse_args()
     config = load_config()
     checkpoint_path = latest_checkpoint(
         Path(config["paths"]["checkpoints"]), suffix="best"
     )
     if checkpoint_path is None:
-        raise FileNotFoundError("Nessun checkpoint best della DDPM")
+        raise FileNotFoundError("No best DDPM checkpoint found")
     checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=False)
 
     if args.path is None:
@@ -169,18 +161,18 @@ def main():
     else:
         samples_directory = args.path.resolve()
         if not samples_directory.is_dir():
-            raise FileNotFoundError(f"Directory non trovata: {samples_directory}")
+            raise FileNotFoundError(f"Directory not found: {samples_directory}")
         result_directory = samples_directory.parent
 
     dataset = EuroSATMSDataset(config["data"]["root"])
     if dataset.classes != checkpoint["classes"]:
-        raise ValueError("Le classi del dataset non corrispondono al checkpoint")
+        raise ValueError("Dataset classes do not match the checkpoint")
     real_paths = real_paths_by_class(dataset, checkpoint["test_indices"])
     spectra = {}
     for class_name in dataset.classes:
         generated = generated_paths(samples_directory, class_name)
         if not generated:
-            raise ValueError(f"Nessun campione generato per {class_name}")
+            raise ValueError(f"No generated samples for {class_name}")
         count = min(len(generated), len(real_paths[class_name]))
         spectra[class_name] = {
             "real": np.stack(

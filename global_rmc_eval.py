@@ -55,7 +55,7 @@ def find_generated_samples(approach, classes):
         )
     if not candidates:
         raise FileNotFoundError(
-            f"Nessuna cartella samples completa per {approach} sotto {root}"
+            f"No complete samples folder for {approach} under {root}"
         )
     selected = max(candidates, key=lambda item: item[:2])[2]
     print(f"Samples for {approach}: {selected}")
@@ -67,11 +67,11 @@ def image_spectra(paths, scale):
     for path in paths:
         image = tifffile.imread(path).astype(np.float64)
         if image.ndim != 3:
-            raise ValueError(f"TIFF non valido {path}: {image.shape}")
+            raise ValueError(f"Invalid TIFF {path}: {image.shape}")
         spectra.append((image / scale).mean(axis=(0, 1)))
     if len(spectra) < 2:
         raise ValueError(
-            f"Servono almeno due immagini per stimare la variabilità: {paths[0].parent}"
+            f"At least two images are needed to estimate the variability: {paths[0].parent}"
         )
     return np.stack(spectra)
 
@@ -80,7 +80,7 @@ def collect_spectra(config):
     real_root = PROJECT_ROOT / config["data"]["root"]
     classes = sorted(path.name for path in real_root.iterdir() if path.is_dir())
     if len(classes) != 10:
-        raise ValueError(f"Attese 10 classi EuroSAT, trovate {len(classes)}: {classes}")
+        raise ValueError(f"Expected 10 EuroSAT classes, found {len(classes)}: {classes}")
     generated_roots = {
         approach: find_generated_samples(approach, classes)
         for approach in APPROACHES

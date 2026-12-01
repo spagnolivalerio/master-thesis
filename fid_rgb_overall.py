@@ -21,7 +21,7 @@ IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".bmp", ".webp", ".tif", ".tiff"}
 def latest_run():
     runs = sorted(RUNS_ROOT.glob("FID_RGB-comparison_*"))
     if not runs:
-        raise FileNotFoundError(f"Nessun run trovato in {RUNS_ROOT}")
+        raise FileNotFoundError(f"No run found in {RUNS_ROOT}")
     return max(runs, key=lambda path: int(path.name.rsplit("_", 1)[1]))
 
 
@@ -82,7 +82,7 @@ def common_sources(real_sources, models, seed):
             directory = generated_directory(generated_root, model_name, class_name)
             if not directory.is_dir():
                 raise FileNotFoundError(
-                    f"Campioni RGB mancanti per {model_name}/{class_name}: {directory}"
+                    f"Missing RGB samples for {model_name}/{class_name}: {directory}"
                 )
             generated_class_images[model_name] = images_in(directory)
         used = min(
@@ -90,7 +90,7 @@ def common_sources(real_sources, models, seed):
             *(len(images) for images in generated_class_images.values()),
         )
         if used == 0:
-            raise ValueError(f"Nessuna immagine confrontabile per {class_name}")
+            raise ValueError(f"No comparable images for {class_name}")
         real_images.append((class_name, sorted(rng.sample(real_class_images, used))))
         for model_name, images in generated_class_images.items():
             generated_images[model_name].append((class_name, images[:used]))
@@ -104,13 +104,13 @@ def common_sources(real_sources, models, seed):
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Calcola la clean-FID complessiva dai campioni RGB esistenti"
+        description="Compute the overall and per-class clean-FID from existing RGB samples"
     )
     parser.add_argument(
         "run_directory",
         nargs="?",
         type=Path,
-        help="Run da valutare; se omesso usa il run FID_RGB più recente",
+        help="Run to evaluate; defaults to the most recent FID_RGB run",
     )
     args = parser.parse_args()
     run_directory = args.run_directory or latest_run()
@@ -128,7 +128,7 @@ def main():
     try:
         from cleanfid import fid
     except ImportError as error:
-        raise ImportError("Installa clean-fid con: pip install clean-fid") from error
+        raise ImportError("Install clean-fid with: pip install clean-fid") from error
     results = []
     models = (
         ("LLUM", run_directory / "samples/LLUM"),
@@ -161,7 +161,7 @@ def main():
             generated_count = link_dataset(generated_images[model_name], generated_flat)
             if generated_count != real_count:
                 raise ValueError(
-                    f"Conteggi totali diversi: reali={real_count}, "
+                    f"Different total counts: real={real_count}, "
                     f"{model_name}={generated_count}"
                 )
             score = compute(real_flat, generated_flat)

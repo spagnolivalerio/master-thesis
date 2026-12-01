@@ -41,13 +41,12 @@ from experiments.LLUM.utils import (
 
 @torch.inference_mode()
 def validate(ddpm, unmixing, loader, scheduler, stats, config, device, use_fp16):
-    """Evaluate the class-conditional DDPM loss over the validation split."""
     ddpm.eval()
     total, count = 0.0, 0
     generator = torch.Generator(device=device).manual_seed(
         config["experiment"]["seed"]
     )
-    for images, labels in tqdm(loader, desc="Validazione DDPM", leave=False):
+    for images, labels in tqdm(loader, desc="DDPM validation", leave=False):
         images = images.to(device, non_blocking=True)
         labels = labels.to(device, non_blocking=True)
         _, abundances = unmixing.encode(images, labels)
@@ -71,7 +70,6 @@ def validate(ddpm, unmixing, loader, scheduler, stats, config, device, use_fp16)
 
 @torch.inference_mode()
 def save_preview(ddpm, unmixing, scheduler, stats, band_stats, config, path, device):
-    """Generate and save a fixed class-conditional sample preview."""
     labels = torch.arange(config["data"]["num_classes"], device=device)
     generator = torch.Generator(device=device).manual_seed(
         config["experiment"]["seed"]
@@ -93,7 +91,6 @@ def save_preview(ddpm, unmixing, scheduler, stats, band_stats, config, path, dev
 
 
 def main():
-    """Train the class-conditional ILR diffusion model and save checkpoints."""
     config = load_config()
     settings = config["ddpm_training"]
     seed = config["experiment"]["seed"]
@@ -120,7 +117,7 @@ def main():
             config["paths"]["encoder_checkpoints"], encoder_prefix, "best"
         )
         if encoder_path is None:
-            raise FileNotFoundError("Manca il checkpoint best degli encoder per classe")
+            raise FileNotFoundError("Missing best checkpoint of the per-class encoders")
         source = torch.load(encoder_path, map_location="cpu", weights_only=False)
         unmixing_state = source["model"]
         train_indices = source["train_indices"]
@@ -138,7 +135,7 @@ def main():
         classes = checkpoint["classes"]
         source_encoder_checkpoint = checkpoint["source_encoder_checkpoint"]
     if dataset.classes != classes:
-        raise ValueError("Le classi non corrispondono al checkpoint degli encoder")
+        raise ValueError("Classes do not match the encoder checkpoint")
     apply_band_normalization(dataset, band_stats, config)
 
     unmixing = ClassSpecificLatentUnmixingModel(
@@ -266,7 +263,7 @@ def main():
                 ).sample
                 mse = F.mse_loss(prediction, noise)
             if not torch.isfinite(mse):
-                raise FloatingPointError("Loss DDPM non finita")
+                raise FloatingPointError("Non-finite DDPM loss")
             group_start = ((step - 1) // accumulation) * accumulation
             group_size = min(accumulation, len(train_loader) - group_start)
             scaler.scale(mse / group_size).backward()
@@ -367,7 +364,7 @@ def main():
             latest_path,
         )
         tqdm.write(
-            f"DDPM epoca {epoch}: train {train_mse:.5f}, "
+            f"DDPM epoch {epoch}: train {train_mse:.5f}, "
             f"validation {validation_mse:.5f}"
         )
     return best_path

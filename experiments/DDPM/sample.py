@@ -20,7 +20,6 @@ from experiments.DDPM.utils import (
 
 
 def parse_args(argv=None):
-    """Parse the sampling options, using the experiment config as defaults."""
     parser = argparse.ArgumentParser(description="Generate DDPM samples")
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument(
@@ -46,7 +45,6 @@ def parse_args(argv=None):
 
 
 def next_sampling_directory(root, run_name):
-    """Create the next numbered output directory for a sampling run."""
     root.mkdir(parents=True, exist_ok=True)
     index = 1
     while (root / f"DDPM-sampling_{index}-{run_name}").exists():
@@ -58,7 +56,6 @@ def next_sampling_directory(root, run_name):
 
 def main(args=None, result_directory=None, suffix=""):
     # Calls from evaluation keep the default multi-class sampling behavior.
-    """Load the best checkpoint and save generated multispectral and RGB samples."""
     if args is None:
         args = parse_args([])
     config = load_config()
@@ -67,7 +64,7 @@ def main(args=None, result_directory=None, suffix=""):
         Path(config["paths"]["checkpoints"]), suffix="best"
     )
     if checkpoint_path is None:
-        raise FileNotFoundError("Nessun checkpoint best della DDPM")
+        raise FileNotFoundError("No best DDPM checkpoint found")
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=False)
@@ -83,7 +80,7 @@ def main(args=None, result_directory=None, suffix=""):
         selected_classes = list(enumerate(classes))
         total_samples = config["sampling"]["num_samples"]
         if total_samples % len(classes):
-            raise ValueError("sampling.num_samples deve essere divisibile per le classi")
+            raise ValueError("sampling.num_samples must be divisible by the number of classes")
         samples_per_class = total_samples // len(classes)
 
     model = create_model(config).to(device)

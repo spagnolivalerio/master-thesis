@@ -18,7 +18,7 @@ CONFIG_PATH = Path(__file__).with_name("config.json")
 def helmert_basis(num_components, *, dtype, device):
     """Build K-1 orthonormal zero-sum basis vectors in a [K, K-1] matrix."""
     if num_components < 2:
-        raise ValueError("La trasformazione ILR richiede almeno due componenti")
+        raise ValueError("The ILR transform needs at least two components")
     basis = torch.zeros(
         num_components, num_components - 1, dtype=dtype, device=device
     )
@@ -32,7 +32,7 @@ def helmert_basis(num_components, *, dtype, device):
 def _raw_ILR(abundances, epsilon):
     """Convert abundance maps to unstandardized ILR coordinates."""
     if abundances.ndim != 4 or abundances.shape[1] < 2:
-        raise ValueError("Le abundance devono avere forma [B,K,H,W]")
+        raise ValueError("Abundances must have shape [B,K,H,W]")
     # Avoid log(0).
     positive_abundances = abundances.float().clamp_min(epsilon)
     logarithms = positive_abundances.log()
@@ -46,9 +46,8 @@ def _raw_ILR(abundances, epsilon):
 
 
 def _class_statistics(statistics, labels, reference):
-    """Select per-class ILR statistics and shape them for pixelwise broadcasting."""
     if labels.ndim != 1 or len(labels) != len(reference):
-        raise ValueError("Servono le label per selezionare le statistiche ILR")
+        raise ValueError("Labels are required to select the ILR statistics")
     mean = torch.as_tensor(
         statistics["mean"], dtype=reference.dtype, device=reference.device
     )
@@ -64,7 +63,6 @@ def _class_statistics(statistics, labels, reference):
 
 
 def to_ILR(abundances, labels, statistics):
-    """Convert abundance maps to standardized ILR coordinates."""
     raw_latents = _raw_ILR(abundances, statistics["epsilon"])
     mean, std = _class_statistics(statistics, labels, raw_latents)
     return (raw_latents - mean) / std
@@ -90,10 +88,7 @@ def from_ILR(latents, labels, statistics):
 
 @torch.inference_mode()
 def compute_ILR_statistics(model, loader, config, device):
-    """
-    Estimate per-class ILR means and standard deviations from training pixels such a way to
-    normalize ILR cordinates.
-    """
+    """Estimate per-class ILR means and standard deviations from the training pixels."""
     model.eval()
     num_classes = config["data"]["num_classes"]
     latent_channels = config["model"]["num_bases"] - 1
@@ -114,7 +109,7 @@ def compute_ILR_statistics(model, loader, config, device):
             squared_sum[class_index] += class_latents.square().sum((0, 2, 3)).cpu()
             pixel_counts[class_index] += int(selected.sum()) * pixels_per_image
     if (pixel_counts == 0).any():
-        raise RuntimeError("Impossibile stimare ILR: manca almeno una classe")
+        raise RuntimeError("Cannot estimate the ILR statistics: at least one class is missing")
     mean = coordinate_sum / pixel_counts[:, None]
     # Population variance: E[x²] - E[x]². Clamping removes small negative values
     # caused by rounding; the true variance is not negative.
@@ -134,15 +129,14 @@ def compute_ILR_statistics(model, loader, config, device):
 class BalancedBatchSampler(Sampler):
     """Yield batches with the same number of images from each class.
 
-    Gli indici si riferiscono al dataset completo, ma appartengono allo split
-    fornito. Le classi più piccole vengono ripetute per riempire tutti i batch.
-    L'ordine è riproducibile e cambia con set_epoch().
+    Indices refer to the full dataset but belong to the given split. Smaller
+    classes are repeated to fill every batch. The order is reproducible and
+    changes with set_epoch().
     """
 
     def __init__(self, indices, targets, batch_size, num_classes, seed):
-        """Initialize a class-balanced sampler for the selected split."""
         if batch_size % num_classes:
-            raise ValueError("batch_size deve essere multiplo di num_classes")
+            raise ValueError("batch_size must be a multiple of num_classes")
         self.samples_per_class = batch_size // num_classes
         self.seed = seed
         self.epoch = 0
@@ -150,20 +144,17 @@ class BalancedBatchSampler(Sampler):
         for index in indices:
             self.class_indices[targets[index]].append(index)
         if any(not values for values in self.class_indices.values()):
-            raise ValueError("Lo split non contiene tutte le classi")
+            raise ValueError("The split does not contain every class")
         largest_class_size = max(len(values) for values in self.class_indices.values())
         self.num_batches = math.ceil(largest_class_size / self.samples_per_class)
 
     def set_epoch(self, epoch):
-        """Set the epoch used to deterministically reshuffle sample indices."""
         self.epoch = epoch
 
     def __len__(self):
-        """Return the number of balanced batches per epoch."""
         return self.num_batches
 
     def __iter__(self):
-        """Yield shuffled batches with equal counts for every class."""
         generator = torch.Generator().manual_seed(self.seed + self.epoch)
         required_per_class = self.num_batches * self.samples_per_class
         class_pools = {}
@@ -198,7 +189,6 @@ def load_config(path=CONFIG_PATH):
 
 
 def set_seed(seed):
-    """Seed Python, NumPy, and PyTorch random generators."""
     random.seed(seed)
     np.random.seed(seed)
     torch.manual_seed(seed)
@@ -206,7 +196,6 @@ def set_seed(seed):
 
 
 def get_random_state():
-    """Capture random-generator states for a reproducible checkpoint resume."""
     state = {
         "python": random.getstate(),
         "numpy": np.random.get_state(),
@@ -218,7 +207,6 @@ def get_random_state():
 
 
 def set_random_state(state):
-    """Restore Python, NumPy, and PyTorch random-generator states."""
     random.setstate(state["python"])
     np.random.set_state(state["numpy"])
     torch.set_rng_state(state["torch"])
@@ -227,7 +215,6 @@ def set_random_state(state):
 
 
 def append_log(path, values):
-    """Append one timestamped record to the run JSONL log."""
     path.parent.mkdir(parents=True, exist_ok=True)
     record = {"timestamp": datetime.now().isoformat(timespec="seconds"), **values}
     with path.open("a", encoding="utf-8") as file:
@@ -287,7 +274,6 @@ def compute_band_stats(dataset, train_indices, config):
 
 
 def load_or_compute_band_stats(dataset, train_indices, config):
-    """Reuse compatible band statistics or recompute and save them."""
     path = Path(config["paths"]["encoder_checkpoints"]) / "band_stats.json"
     if path.exists():
         with path.open(encoding="utf-8") as file:
@@ -302,7 +288,6 @@ def load_or_compute_band_stats(dataset, train_indices, config):
 
 
 def apply_band_normalization(dataset, statistics, config):
-    """Build a transform from reflectance to per-band standardized values."""
     mean = torch.tensor(statistics["mean"])[:, None, None]
     std = torch.tensor(statistics["standard_deviation"])[:, None, None]
     scale = config["data"]["normalization_max"]
@@ -310,7 +295,6 @@ def apply_band_normalization(dataset, statistics, config):
 
 
 def denormalize_bands(images, statistics):
-    """Convert standardized images or batches back to reflectance."""
     broadcast_shape = (1, -1, 1, 1) if images.ndim == 4 else (-1, 1, 1)
     mean = torch.as_tensor(
         statistics["mean"], dtype=images.dtype, device=images.device
@@ -351,7 +335,6 @@ def sample_class_training_pixels(dataset, train_indices, config):
 
 
 def next_run_directory(root, prefix):
-    """Create the next available numbered run directory."""
     root.mkdir(parents=True, exist_ok=True)
     index = 1
     while (root / f"{prefix}-run_{index}").exists():
@@ -370,10 +353,9 @@ def latest_checkpoint(directory, prefix, kind="latest"):
 
 
 def save_generated_pair(image, ms_path, rgb_path, band_stats, config):
-    """Save a reflectance TIFF and its corresponding RGB preview."""
     reflectance = denormalize_bands(image.float().cpu(), band_stats).clamp_min(0)
     if not torch.isfinite(reflectance).all():
-        raise FloatingPointError("Il sampling ha prodotto NaN o Inf")
+        raise FloatingPointError("Sampling produced NaN or Inf")
     # TIFFs store [H,W,C], while PyTorch uses [C,H,W].
     ms_array = reflectance.permute(1, 2, 0).numpy().astype(np.float32)
     tifffile.imwrite(ms_path, ms_array)

@@ -38,7 +38,6 @@ from experiments.LLUM.utils import (
 
 
 def parse_args():
-    """Read optional run settings while taking defaults from the config."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--config", type=Path, default=Path(__file__).with_name("config.json")
@@ -53,7 +52,6 @@ def parse_args():
 
 
 def next_result_directory(root, run_name, experiment_name):
-    """Create a uniquely numbered evaluation directory for this checkpoint."""
     root.mkdir(parents=True, exist_ok=True)
     index = 1
     while (root / f"{experiment_name}-eval_{index}-{run_name}").exists():
@@ -96,7 +94,6 @@ def generate_samples(
                 base_labels = torch.full(
                     (batch_size,), base_index, dtype=torch.long, device=device
                 )
-                # Each sample gets its own Gaussian starting latent.
                 latents = generate_ILR(
                     ddpm,
                     scheduler,
@@ -131,7 +128,6 @@ def generate_samples(
 
 
 def real_test_paths(dataset, checkpoint, classes, images_per_pair):
-    """Load test-set TIFF paths grouped by class."""
     paths_by_class = {name: [] for name in classes}
     for index in checkpoint["test_indices"]:
         path, label = dataset.samples[index]
@@ -217,7 +213,6 @@ def rmc_sliced_wasserstein(real, generated, projections, seed, band_stats):
 
 
 def summarize_rmc_metrics(values, projections, seed, band_stats):
-    """Compute aggregate per-class RMC metrics without producing plots."""
     metrics = {}
     for class_name, samples in values.items():
         real, generated = samples["real"], samples["generated"]
@@ -266,7 +261,6 @@ def save_distance_matrix(matrix, classes, path, title):
 
 
 def main():
-    """Run the ablation, save generated pairs, and compare class RMC curves."""
     args = parse_args()
     config = load_config(args.config)
     settings = {

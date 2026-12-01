@@ -7,7 +7,6 @@ class ResidualBlock(nn.Module):
     """Apply two convolutions with a residual connection while preserving the input shape."""
 
     def __init__(self, channels, groups):
-        """Initialize the residual convolutions, normalization layers, and time projection."""
         super().__init__()
         self.norm_1 = nn.GroupNorm(groups, channels)
         self.conv_1 = nn.Conv2d(
@@ -20,7 +19,6 @@ class ResidualBlock(nn.Module):
         self.activation = nn.SiLU()
 
     def forward(self, inputs):
-        """Apply the residual convolution block conditioned on the timestep embedding."""
         hidden = self.norm_1(inputs)
         hidden = self.activation(hidden)
         hidden = self.conv_1(hidden)
@@ -38,7 +36,6 @@ class AbundanceEncoder(nn.Module):
     """
 
     def __init__(self, config):
-        """Initialize the network that predicts abundance maps from multispectral images."""
         super().__init__()
         data = config["data"]
         settings = config["model"]
@@ -62,7 +59,6 @@ class AbundanceEncoder(nn.Module):
         self.activation = nn.SiLU()
 
     def forward(self, images):
-        """Return unconstrained logits and normalized abundances with shape [B, K, H, W]."""
         hidden = self.input_projection(images)
         hidden = self.blocks(hidden)
         hidden = self.output_norm(hidden)
@@ -76,10 +72,9 @@ class AbundanceEncoder(nn.Module):
 
 
 class ClassSpecificLatentUnmixingModel(nn.Module):
-    """Select the encoder and basis bank using each image’s true class."""
+    """Encode and decode each image with the encoder and basis bank of its own class."""
 
     def __init__(self, config, initial_bases):
-        """Initialize the class-specific encoders and spectral basis banks."""
         super().__init__()
         self.num_classes = config["data"]["num_classes"]
         self.num_bases = config["model"]["num_bases"]
@@ -87,7 +82,7 @@ class ClassSpecificLatentUnmixingModel(nn.Module):
         expected = (self.num_classes, self.num_bases, self.channels)
         if tuple(initial_bases.shape) != expected:
             raise ValueError(
-                f"Forma dei banchi di basi {tuple(initial_bases.shape)}, attesa {expected}"
+                f"Basis bank shape {tuple(initial_bases.shape)}, expected {expected}"
             )
         self.encoders = nn.ModuleList(
             [AbundanceEncoder(config) for _ in range(self.num_classes)]
@@ -96,14 +91,12 @@ class ClassSpecificLatentUnmixingModel(nn.Module):
         self.latent_bases = nn.Parameter(initial_bases.detach().clone().float())
 
     def _validate_labels(self, images, labels):
-        """Check that labels match the input batch and valid class range."""
         if labels is None or labels.ndim != 1 or len(labels) != len(images):
-            raise ValueError("Serve una label per ogni immagine")
+            raise ValueError("One label per image is required")
         if labels.min() < 0 or labels.max() >= self.num_classes:
-            raise ValueError("Label fuori intervallo")
+            raise ValueError("Label out of range")
 
     def encode(self, images, labels):
-        """Encode each image with its class-specific encoder and preserve batch order."""
         self._validate_labels(images, labels)
         batch_size = images.shape[0]
         height, width = images.shape[2:]
@@ -125,15 +118,13 @@ class ClassSpecificLatentUnmixingModel(nn.Module):
         return logits, abundances
 
     def decode(self, abundances, labels):
-        """Reconstruct images from abundances and the basis bank of each sample class."""
         if abundances.ndim != 4 or abundances.shape[1] != self.num_bases:
-            raise ValueError("Forma delle abundance non valida")
+            raise ValueError("Invalid abundance shape")
         self._validate_labels(abundances, labels)
         class_bases = self.latent_bases.index_select(0, labels)  # [B,K,C]
         return torch.einsum("bkhw,bkc->bchw", abundances, class_bases)
 
     def forward(self, images, labels):
-        """Encode inputs, reconstruct them, and return values needed by the loss."""
         logits, abundances = self.encode(images, labels)
         reconstruction = self.decode(abundances, labels)
         return {
@@ -154,7 +145,7 @@ def create_ddpm_model(config):
     num_levels = len(block_channels)
     # K abundances that sum to 1 have K-1 independent ILR coordinates.
     latent_channels = config["model"]["num_bases"] - 1
-    # Add attention at the U-Net’s lowest resolution.
+    # Add attention at the U-Net's lowest resolution.
     down_blocks = ("DownBlock2D",) * (num_levels - 1) + ("AttnDownBlock2D",)
     up_blocks = ("AttnUpBlock2D",) + ("UpBlock2D",) * (num_levels - 1)
     # The extra class represents the unconditioned case for CFG.
@@ -178,7 +169,6 @@ def create_ddpm_model(config):
 
 
 def create_training_scheduler(config):
-    """Build the DDPM noise scheduler used during training."""
     settings = config["diffusion"]
     return DDPMScheduler(
         num_train_timesteps=settings["timesteps"],
@@ -189,7 +179,6 @@ def create_training_scheduler(config):
 
 
 def create_sampling_scheduler(config):
-    """Build the DDIM scheduler used for inference."""
     return DDIMScheduler.from_config(create_training_scheduler(config).config)
 
 
