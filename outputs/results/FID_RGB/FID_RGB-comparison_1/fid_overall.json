@@ -1,12 +1,272 @@
 [
   {
     "model": "LLUM",
-    "fid": 52.12171267699364,
-    "images": 27000
+    "fid": 52.899900854218174,
+    "images": 19148,
+    "per_class_fid": {
+      "AnnualCrop": 93.05733469595452,
+      "Forest": 95.3575221477976,
+      "HerbaceousVegetation": 73.9996687831738,
+      "Highway": 89.71300264114495,
+      "Industrial": 89.33478220527047,
+      "Pasture": 97.00110385727078,
+      "PermanentCrop": 91.24590744173366,
+      "Residential": 86.63259057984158,
+      "River": 79.76037051217014,
+      "SeaLake": 56.54679881119975
+    },
+    "real_subset_seed": 42,
+    "class_counts": {
+      "AnnualCrop": {
+        "real": 3000,
+        "LLUM": 3000,
+        "DDPM": 3000,
+        "SD": 2320,
+        "used": 2320
+      },
+      "Forest": {
+        "real": 3000,
+        "LLUM": 3000,
+        "DDPM": 3000,
+        "SD": 1776,
+        "used": 1776
+      },
+      "HerbaceousVegetation": {
+        "real": 3000,
+        "LLUM": 3000,
+        "DDPM": 3000,
+        "SD": 1880,
+        "used": 1880
+      },
+      "Highway": {
+        "real": 2500,
+        "LLUM": 2500,
+        "DDPM": 2500,
+        "SD": 1800,
+        "used": 1800
+      },
+      "Industrial": {
+        "real": 2500,
+        "LLUM": 2500,
+        "DDPM": 2500,
+        "SD": 1600,
+        "used": 1600
+      },
+      "Pasture": {
+        "real": 2000,
+        "LLUM": 2000,
+        "DDPM": 2000,
+        "SD": 1776,
+        "used": 1776
+      },
+      "PermanentCrop": {
+        "real": 2500,
+        "LLUM": 2500,
+        "DDPM": 2500,
+        "SD": 1744,
+        "used": 1744
+      },
+      "Residential": {
+        "real": 3000,
+        "LLUM": 3000,
+        "DDPM": 3000,
+        "SD": 1976,
+        "used": 1976
+      },
+      "River": {
+        "real": 2500,
+        "LLUM": 2500,
+        "DDPM": 2500,
+        "SD": 2500,
+        "used": 2500
+      },
+      "SeaLake": {
+        "real": 3000,
+        "LLUM": 3000,
+        "DDPM": 3000,
+        "SD": 1776,
+        "used": 1776
+      }
+    }
   },
   {
     "model": "DDPM",
-    "fid": 56.22117588836795,
-    "images": 27000
+    "fid": 41.98615679107468,
+    "images": 19148,
+    "per_class_fid": {
+      "AnnualCrop": 93.8167978699478,
+      "Forest": 50.45399128214325,
+      "HerbaceousVegetation": 51.77563459872309,
+      "Highway": 91.91512211059938,
+      "Industrial": 81.859916009291,
+      "Pasture": 59.751434207647065,
+      "PermanentCrop": 61.09018956418481,
+      "Residential": 53.59010131648614,
+      "River": 93.3996011242071,
+      "SeaLake": 128.44105274765099
+    },
+    "real_subset_seed": 42,
+    "class_counts": {
+      "AnnualCrop": {
+        "real": 3000,
+        "LLUM": 3000,
+        "DDPM": 3000,
+        "SD": 2320,
+        "used": 2320
+      },
+      "Forest": {
+        "real": 3000,
+        "LLUM": 3000,
+        "DDPM": 3000,
+        "SD": 1776,
+        "used": 1776
+      },
+      "HerbaceousVegetation": {
+        "real": 3000,
+        "LLUM": 3000,
+        "DDPM": 3000,
+        "SD": 1880,
+        "used": 1880
+      },
+      "Highway": {
+        "real": 2500,
+        "LLUM": 2500,
+        "DDPM": 2500,
+        "SD": 1800,
+        "used": 1800
+      },
+      "Industrial": {
+        "real": 2500,
+        "LLUM": 2500,
+        "DDPM": 2500,
+        "SD": 1600,
+        "used": 1600
+      },
+      "Pasture": {
+        "real": 2000,
+        "LLUM": 2000,
+        "DDPM": 2000,
+        "SD": 1776,
+        "used": 1776
+      },
+      "PermanentCrop": {
+        "real": 2500,
+        "LLUM": 2500,
+        "DDPM": 2500,
+        "SD": 1744,
+        "used": 1744
+      },
+      "Residential": {
+        "real": 3000,
+        "LLUM": 3000,
+        "DDPM": 3000,
+        "SD": 1976,
+        "used": 1976
+      },
+      "River": {
+        "real": 2500,
+        "LLUM": 2500,
+        "DDPM": 2500,
+        "SD": 2500,
+        "used": 2500
+      },
+      "SeaLake": {
+        "real": 3000,
+        "LLUM": 3000,
+        "DDPM": 3000,
+        "SD": 1776,
+        "used": 1776
+      }
+    }
+  },
+  {
+    "model": "SD",
+    "fid": 120.25774171952861,
+    "images": 19148,
+    "per_class_fid": {
+      "AnnualCrop": 136.93869020269372,
+      "Forest": 133.44346710033705,
+      "HerbaceousVegetation": 151.33252951713362,
+      "Highway": 155.06863306286982,
+      "Industrial": 247.66141118747518,
+      "Pasture": 143.45518685510933,
+      "PermanentCrop": 240.53491793231274,
+      "Residential": 180.21742328570983,
+      "River": 157.7932357102331,
+      "SeaLake": 131.62698823629697
+    },
+    "real_subset_seed": 42,
+    "class_counts": {
+      "AnnualCrop": {
+        "real": 3000,
+        "LLUM": 3000,
+        "DDPM": 3000,
+        "SD": 2320,
+        "used": 2320
+      },
+      "Forest": {
+        "real": 3000,
+        "LLUM": 3000,
+        "DDPM": 3000,
+        "SD": 1776,
+        "used": 1776
+      },
+      "HerbaceousVegetation": {
+        "real": 3000,
+        "LLUM": 3000,
+        "DDPM": 3000,
+        "SD": 1880,
+        "used": 1880
+      },
+      "Highway": {
+        "real": 2500,
+        "LLUM": 2500,
+        "DDPM": 2500,
+        "SD": 1800,
+        "used": 1800
+      },
+      "Industrial": {
+        "real": 2500,
+        "LLUM": 2500,
+        "DDPM": 2500,
+        "SD": 1600,
+        "used": 1600
+      },
+      "Pasture": {
+        "real": 2000,
+        "LLUM": 2000,
+        "DDPM": 2000,
+        "SD": 1776,
+        "used": 1776
+      },
+      "PermanentCrop": {
+        "real": 2500,
+        "LLUM": 2500,
+        "DDPM": 2500,
+        "SD": 1744,
+        "used": 1744
+      },
+      "Residential": {
+        "real": 3000,
+        "LLUM": 3000,
+        "DDPM": 3000,
+        "SD": 1976,
+        "used": 1976
+      },
+      "River": {
+        "real": 2500,
+        "LLUM": 2500,
+        "DDPM": 2500,
+        "SD": 2500,
+        "used": 2500
+      },
+      "SeaLake": {
+        "real": 3000,
+        "LLUM": 3000,
+        "DDPM": 3000,
+        "SD": 1776,
+        "used": 1776
+      }
+    }
   }
 ]

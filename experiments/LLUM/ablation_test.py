@@ -144,7 +144,7 @@ def real_test_paths(dataset, checkpoint, classes, images_per_pair):
     return {name: paths[:images_per_pair] for name, paths in paths_by_class.items()}
 
 
-def confusion_matrices(samples_directory, classes, real, projections, seed):
+def confusion_matrices(samples_directory, classes, real, projections, seed, band_stats):
     """Compare every conditioning/decoder pair with its conditioning class RMC."""
     generated_paths = {
         (base, condition): sorted(
@@ -178,7 +178,7 @@ def confusion_matrices(samples_directory, classes, real, projections, seed):
                 np.mean((raw_real_mean - raw_generated_mean) ** 2)
             )
             sliced_wasserstein_distances[row, column] = rmc_sliced_wasserstein(
-                real[condition], generated_curves, projections, seed
+                real[condition], generated_curves, projections, seed, band_stats
             )
     return sid_distances, sam_distances, rmse_distances, sliced_wasserstein_distances
 
@@ -200,12 +200,15 @@ def rmc_sid(real_distribution, generated_distribution):
     )
 
 
-def rmc_sliced_wasserstein(real, generated, projections, seed):
-    """Return POT's sliced 1-Wasserstein distance between image-level spectra."""
+def rmc_sliced_wasserstein(real, generated, projections, seed, band_stats):
+    """Return POT's sliced 1-Wasserstein distance between band-standardized image-level spectra."""
+    # Training band statistics give every band the same weight (B10 ~0.001 vs NIR ~0.25).
+    mean = np.asarray(band_stats["mean"])
+    std = np.asarray(band_stats["standard_deviation"])
     return float(
         ot.sliced_wasserstein_distance(
-            real,
-            generated,
+            (real - mean) / std,
+            (generated - mean) / std,
             n_projections=projections,
             p=1,
             seed=seed,
@@ -213,7 +216,7 @@ def rmc_sliced_wasserstein(real, generated, projections, seed):
     )
 
 
-def summarize_rmc_metrics(values, projections, seed):
+def summarize_rmc_metrics(values, projections, seed, band_stats):
     """Compute aggregate per-class RMC metrics without producing plots."""
     metrics = {}
     for class_name, samples in values.items():
@@ -226,7 +229,7 @@ def summarize_rmc_metrics(values, projections, seed):
             "rmc_sid": rmc_sid(real_mean, generated_mean),
             "rmc_sam_degrees": rmc_sam_degrees(real, generated),
             "rmc_sliced_wasserstein": rmc_sliced_wasserstein(
-                real, generated, projections, seed
+                real, generated, projections, seed, band_stats
             ),
         }
     return metrics
@@ -361,6 +364,7 @@ def main():
         values,
         settings["sliced_wasserstein_projections"],
         settings["seed"],
+        checkpoint["band_stats"],
     )
     sid_distances, sam_distances, rmse_distances, sliced_wasserstein_distances = (
         confusion_matrices(
@@ -369,6 +373,7 @@ def main():
             real,
             settings["sliced_wasserstein_projections"],
             settings["seed"],
+            checkpoint["band_stats"],
         )
     )
     plots_directory = result_directory / "plots"
@@ -434,7 +439,7 @@ def main():
         "condition_decoder_rmc_sliced_wasserstein_matrix": {
             "abundance_conditioning_classes_j": classes,
             "decoder_basis_classes_i": classes,
-            "metric": "POT sliced 1-Wasserstein distance across random projections of the per-image mean spectra in reflectance units",
+            "metric": "POT sliced 1-Wasserstein distance across random projections of the per-image mean spectra, each band standardized with the training band statistics",
             "projections": settings["sliced_wasserstein_projections"],
             "values": [
                 [None if np.isnan(value) else float(value) for value in row]
