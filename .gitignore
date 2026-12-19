@@ -50,3 +50,6 @@ runs/
 
 # Dataset derivati locali (manifest JSON incluso).
 main/data/Salinas_LUD/
+
+# Sorgenti LaTeX della tesi (locali).
+tesi/

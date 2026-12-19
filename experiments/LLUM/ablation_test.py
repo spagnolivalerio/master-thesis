@@ -196,9 +196,23 @@ def rmc_sid(real_distribution, generated_distribution):
     )
 
 
+def image_mean_band_stats(dataset, train_indices, scale):
+    """Return per-band mean and standard deviation of the per-image mean spectra of the training images."""
+    paths = [dataset.samples[index][0] for index in train_indices]
+    image_means = spectra(paths, scale)
+    return {
+        "mean": image_means.mean(axis=0).tolist(),
+        "standard_deviation": image_means.std(axis=0).tolist(),
+    }
+
+
 def rmc_sliced_wasserstein(real, generated, projections, seed, band_stats):
     """Return POT's sliced 1-Wasserstein distance between band-standardized image-level spectra."""
-    # Training band statistics give every band the same weight (B10 ~0.001 vs NIR ~0.25).
+    # band_stats are computed on the per-image mean spectra of the training images
+    # (image_mean_band_stats), the same level the distance works on, so every band has
+    # the same spread between images.
+    # Previous version: band_stats were the per-pixel training statistics
+    # (checkpoint["band_stats"]), which also include the variability inside each image.
     mean = np.asarray(band_stats["mean"])
     std = np.asarray(band_stats["standard_deviation"])
     return float(
@@ -316,6 +330,9 @@ def main():
         name: spectra(paths, config["data"]["normalization_max"])
         for name, paths in real_paths.items()
     }
+    swd_band_stats = image_mean_band_stats(
+        dataset, checkpoint["train_indices"], config["data"]["normalization_max"]
+    )
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     unmixing = ClassSpecificLatentUnmixingModel(
@@ -358,7 +375,7 @@ def main():
         values,
         settings["sliced_wasserstein_projections"],
         settings["seed"],
-        checkpoint["band_stats"],
+        swd_band_stats,  # previously: checkpoint["band_stats"] (per-pixel statistics)
     )
     sid_distances, sam_distances, rmse_distances, sliced_wasserstein_distances = (
         confusion_matrices(
@@ -367,7 +384,7 @@ def main():
             real,
             settings["sliced_wasserstein_projections"],
             settings["seed"],
-            checkpoint["band_stats"],
+            swd_band_stats,  # previously: checkpoint["band_stats"] (per-pixel statistics)
         )
     )
     plots_directory = result_directory / "plots"
@@ -433,7 +450,7 @@ def main():
         "condition_decoder_rmc_sliced_wasserstein_matrix": {
             "abundance_conditioning_classes_j": classes,
             "decoder_basis_classes_i": classes,
-            "metric": "POT sliced 1-Wasserstein distance across random projections of the per-image mean spectra, each band standardized with the training band statistics",
+            "metric": "POT sliced 1-Wasserstein distance across random projections of the per-image mean spectra, each band standardized with the mean and standard deviation of the per-image mean spectra of the training images",
             "projections": settings["sliced_wasserstein_projections"],
             "values": [
                 [None if np.isnan(value) else float(value) for value in row]
